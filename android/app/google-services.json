@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "37294421291",
+    "project_id": "hr-withfirebase-app",
+    "storage_bucket": "hr-withfirebase-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:37294421291:android:7d6990170702cfafa2816e",
+        "android_client_info": {
+          "package_name": "com.example.hr_withfirebase"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAygrSoRHFCFqNin-qFx0Bc0FcI_f_ltKY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

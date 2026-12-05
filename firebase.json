@@ -1,0 +1,34 @@
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "hr-withfirebase-app",
+          "appId": "1:37294421291:android:7d6990170702cfafa2816e",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "ios": {
+        "default": {
+          "projectId": "hr-withfirebase-app",
+          "appId": "1:37294421291:ios:28b4a5372e2885a2a2816e",
+          "uploadDebugSymbols": false,
+          "fileOutput": "ios/Runner/GoogleService-Info.plist"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "hr-withfirebase-app",
+          "configurations": {
+            "android": "1:37294421291:android:7d6990170702cfafa2816e",
+            "ios": "1:37294421291:ios:28b4a5372e2885a2a2816e",
+            "web": "1:37294421291:web:04c30c7540fbde52a2816e"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,222 @@
+rules_version = '2';
+
+// HR System — Production Firestore Security Rules
+// Covers all collections used by the real-world HR feature set.
+//
+// Role resolution: Firebase Custom Claim `role` wins; falls back to
+// the `users/{uid}.role` document field. Values: hr_admin | manager | employee
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── helpers ───────────────────────────────────────────────────────────────
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function claimRole() {
+      return request.auth.token.get('role', null);
+    }
+
+    function userDocRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid))
+               .data.get('role', 'employee');
+    }
+
+    function effectiveRole() {
+      return claimRole() != null ? claimRole() : userDocRole();
+    }
+
+    function isHrAdmin()  { return isSignedIn() && effectiveRole() == 'hr_admin'; }
+    function isManager()  { return isSignedIn() && effectiveRole() == 'manager'; }
+    function isPrivileged() { return isHrAdmin() || isManager(); }
+
+    function isSelf(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // ── users ─────────────────────────────────────────────────────────────────
+
+    match /users/{uid} {
+      allow read:  if isSignedIn();
+      allow write: if isHrAdmin();
+    }
+
+    // ── departments ───────────────────────────────────────────────────────────
+
+    match /departments/{docId} {
+      allow read:  if isSignedIn();
+      allow write: if isHrAdmin();
+    }
+
+    // ── employees ─────────────────────────────────────────────────────────────
+
+    match /employees/{employeeId} {
+      allow read: if isPrivileged()
+                  || isSelf(employeeId);
+      allow create, update, delete: if isHrAdmin();
+    }
+
+    // ── leave_requests ────────────────────────────────────────────────────────
+
+    match /leave_requests/{reqId} {
+      allow read: if isPrivileged()
+                  || (isSignedIn() && resource.data.employeeId == request.auth.uid);
+
+      allow create: if isSignedIn()
+                    && request.resource.data.employeeId == request.auth.uid
+                    && request.resource.data.status == 'pending'
+                    && request.resource.data.reviewedBy == null;
+
+      // Employee cancels own pending request.
+      allow update: if isSignedIn()
+                    && resource.data.employeeId == request.auth.uid
+                    && resource.data.status == 'pending'
+                    && request.resource.data.status == 'cancelled';
+
+      // HR / manager review: pending → approved | rejected, immutable core fields.
+      allow update: if isPrivileged()
+                    && resource.data.status == 'pending'
+                    && request.resource.data.status in ['approved', 'rejected']
+                    && request.resource.data.reviewedBy == request.auth.uid
+                    && request.resource.data.employeeId == resource.data.employeeId
+                    && request.resource.data.startDate  == resource.data.startDate
+                    && request.resource.data.endDate    == resource.data.endDate
+                    && request.resource.data.type       == resource.data.type;
+
+      allow delete: if isHrAdmin();
+    }
+
+    // ── leave_balances ────────────────────────────────────────────────────────
+
+    match /leave_balances/{balanceId} {
+      allow read: if isPrivileged()
+                  || (isSignedIn() && resource.data.employeeId == request.auth.uid);
+      allow write: if isHrAdmin();
+    }
+
+    // ── attendance_logs ───────────────────────────────────────────────────────
+
+    match /attendance_logs/{logId} {
+      allow read: if isPrivileged()
+                  || (isSignedIn() && resource.data.employeeId == request.auth.uid);
+
+      allow create: if isSignedIn()
+                    && request.resource.data.employeeId == request.auth.uid
+                    && request.resource.data.clockIn == request.time;
+
+      allow update: if isSignedIn()
+                    && resource.data.employeeId == request.auth.uid
+                    && request.resource.data.clockIn == resource.data.clockIn
+                    && request.resource.data.date    == resource.data.date
+                    && request.resource.data.clockOut == request.time
+                    && resource.data.clockOut == null;
+
+      allow delete: if isHrAdmin();
+    }
+
+    // ── payroll_records ───────────────────────────────────────────────────────
+
+    match /payroll_records/{docId} {
+      // Employees may only see their own payslip.
+      allow read: if isHrAdmin()
+                  || (isSignedIn() && resource.data.employeeId == request.auth.uid);
+      allow write: if isHrAdmin();
+    }
+
+    // ── expense_claims ────────────────────────────────────────────────────────
+
+    match /expense_claims/{claimId} {
+      allow read: if isPrivileged()
+                  || (isSignedIn() && resource.data.employeeId == request.auth.uid);
+
+      // Submit own claim (pending, no reviewedBy).
+      allow create: if isSignedIn()
+                    && request.resource.data.employeeId == request.auth.uid
+                    && request.resource.data.status == 'pending'
+                    && request.resource.data.reviewedBy == null;
+
+      // Employee cancels own pending claim.
+      allow update: if isSignedIn()
+                    && resource.data.employeeId == request.auth.uid
+                    && resource.data.status == 'pending'
+                    && request.resource.data.status == 'cancelled';
+
+      // HR / finance approves or rejects.
+      allow update: if isPrivileged()
+                    && resource.data.status == 'pending'
+                    && request.resource.data.status in ['approved', 'rejected']
+                    && request.resource.data.reviewedBy == request.auth.uid;
+
+      allow delete: if isHrAdmin();
+    }
+
+    // ── performance_reviews ───────────────────────────────────────────────────
+
+    match /performance_reviews/{reviewId} {
+      allow read: if isPrivileged()
+                  || (isSignedIn() && resource.data.employeeId == request.auth.uid);
+      // Manager / HR creates and updates; employee may acknowledge (read-only
+      // status change to 'acknowledged').
+      allow create, update: if isPrivileged();
+      allow update: if isSignedIn()
+                    && resource.data.employeeId == request.auth.uid
+                    && resource.data.status == 'submitted'
+                    && request.resource.data.status == 'acknowledged';
+      allow delete: if isHrAdmin();
+    }
+
+    // ── onboarding_tasks ──────────────────────────────────────────────────────
+
+    match /onboarding_tasks/{taskId} {
+      allow read: if isPrivileged()
+                  || (isSignedIn() && resource.data.employeeId == request.auth.uid);
+      // HR creates the template tasks; employee completes their own.
+      allow create: if isHrAdmin();
+      allow update: if isHrAdmin()
+                    || (isSignedIn()
+                        && resource.data.employeeId == request.auth.uid
+                        && request.resource.data.isCompleted == true
+                        && resource.data.isCompleted == false);
+      allow delete: if isHrAdmin();
+    }
+
+    // ── shifts ────────────────────────────────────────────────────────────────
+
+    match /shifts/{shiftId} {
+      allow read:  if isSignedIn();
+      allow write: if isPrivileged();
+    }
+
+    match /shift_assignments/{assignId} {
+      allow read: if isPrivileged()
+                  || (isSignedIn() && resource.data.employeeId == request.auth.uid);
+      allow write: if isPrivileged();
+    }
+
+    // ── notifications ─────────────────────────────────────────────────────────
+
+    match /notifications/{notifId} {
+      // Users read their own; HR can write (send) to anyone.
+      allow read:   if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isPrivileged();
+      // Mark read: only the recipient.
+      allow update: if isSignedIn()
+                    && resource.data.userId == request.auth.uid
+                    && request.resource.data.isRead == true;
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // ── audit_logs ────────────────────────────────────────────────────────────
+
+    // ── audit_logs ────────────────────────────────────────────────────────────
+
+    match /audit_logs/{logId} {
+      // HR admin reads; server-side writes only (triggered from repository).
+      allow read:   if isHrAdmin();
+      allow create: if isSignedIn();   // any authenticated call from a repository
+      allow update, delete: if false; // immutable records
+    }
+  }
+}
