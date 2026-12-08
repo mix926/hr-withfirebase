@@ -6,6 +6,7 @@ import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/loading_shimmer.dart';
 import '../../auth/presentation/auth_providers.dart';
+import '../domain/attendance_record.dart';
 import 'attendance_providers.dart';
 
 /// Attendance screen: clock in / out with server timestamps and a live
@@ -116,7 +117,7 @@ class AttendanceScreen extends ConsumerWidget {
         teamLog.when(
           loading: () => const LoadingShimmer(itemCount: 3),
           error: (error, _) => ErrorView(
-            message: 'Failed to load today’s log.',
+            message: 'Failed to load today\'s log.',
             onRetry: () => ref.invalidate(todayAttendanceProvider),
           ),
           data: (records) => records.isEmpty
@@ -125,27 +126,52 @@ class AttendanceScreen extends ConsumerWidget {
                 )
               : Column(
                   children: records
-                      .map(
-                        (r) => ListTile(
-                          dense: true,
-                          leading: CircleAvatar(
-                            child: Text(r.employeeId.isEmpty
-                                ? '?'
-                                : r.employeeId[0].toUpperCase()),
-                          ),
-                          title: Text(r.employeeId),
-                          subtitle: Text(
-                            r.clockOut == null
-                                ? 'In since ${formatDateTime(r.clockIn)}'
-                                : 'In ${formatDateTime(r.clockIn)} → out '
-                                    '${formatDateTime(r.clockOut)}',
-                          ),
-                        ),
-                      )
+                      .map((r) => _TeamLogTile(record: r))
                       .toList(),
                 ),
         ),
       ],
+    );
+  }
+}
+
+/// A single row in the team log that resolves `employeeId` → `displayName`
+/// via [employeeDisplayNameProvider] so the tile shows a real name rather
+/// than a raw uid.
+class _TeamLogTile extends ConsumerWidget {
+  const _TeamLogTile({required this.record});
+
+  final AttendanceRecord record;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final nameAsync =
+        ref.watch(employeeDisplayNameProvider(record.employeeId));
+
+    final displayName = nameAsync.maybeWhen(
+      data: (name) => name,
+      orElse: () => record.employeeId,
+    );
+
+    final initial =
+        displayName.isNotEmpty ? displayName[0].toUpperCase() : '?';
+
+    return ListTile(
+      dense: true,
+      leading: CircleAvatar(child: Text(initial)),
+      title: nameAsync.isLoading
+          ? const SizedBox(
+              height: 12,
+              width: 80,
+              child: LinearProgressIndicator(),
+            )
+          : Text(displayName),
+      subtitle: Text(
+        record.clockOut == null
+            ? 'In since ${formatDateTime(record.clockIn)}'
+            : 'In ${formatDateTime(record.clockIn)} → out '
+                '${formatDateTime(record.clockOut)}',
+      ),
     );
   }
 }

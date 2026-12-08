@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:share_plus/share_plus.dart';
 
 import '../../../core/errors/failure.dart';
 import '../../../core/utils/formatters.dart';
@@ -323,30 +324,19 @@ class PayslipDetailScreen extends StatelessWidget {
   Future<void> _downloadPdf(BuildContext context) async {
     try {
       final bytes = await _buildPdf();
-      final dir = await getApplicationDocumentsDirectory();
-      final monthLabel =
-          DateFormat.MMMM().format(DateTime(payslip.year, payslip.month));
+      final dir = await getTemporaryDirectory();
       final file = File(
         '${dir.path}/payslip_${payslip.employeeId}_${payslip.year}_${payslip.month}.pdf',
       );
       await file.writeAsBytes(bytes);
-      if (context.mounted) {
-        showDialog<void>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('PDF saved'),
-            content: Text(
-              'Payslip for $monthLabel ${payslip.year} saved to:\n${file.path}',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                child: const Text('OK'),
-              ),
-            ],
-          ),
-        );
-      }
+
+      // Share the file through the native OS share sheet so the user can
+      // open it in any PDF reader, AirDrop it, email it, etc.
+      await Share.shareXFiles(
+        [XFile(file.path, mimeType: 'application/pdf')],
+        subject:
+            'Payslip ${DateFormat.MMMM().format(DateTime(payslip.year, payslip.month))} ${payslip.year}',
+      );
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

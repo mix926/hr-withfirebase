@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/firebase_providers.dart';
+import '../../../core/utils/crashlytics_service.dart';
 import '../../../core/utils/logger.dart' as hr_log;
 import '../data/firebase_auth_repository.dart';
 import '../domain/auth_repository.dart';
@@ -21,7 +22,13 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
 /// and authorized security scopes.
 final sessionProvider =
     StreamProvider<AuthenticatedUser?>((ref) {
-  return ref.watch(authRepositoryProvider).watchSession();
+  return ref.watch(authRepositoryProvider).watchSession().map((user) {
+    // Attach the uid to Crashlytics so reports are identifiable.
+    if (user != null) {
+      setCrashlyticsUser(user.uid);
+    }
+    return user;
+  });
 });
 
 /// The currently authenticated profile, or `null` while signed out.

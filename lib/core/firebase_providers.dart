@@ -11,6 +11,16 @@ final firebaseAuthProvider = Provider<FirebaseAuth>(
   (ref) => FirebaseAuth.instance,
 );
 
-final firestoreProvider = Provider<FirebaseFirestore>(
-  (ref) => FirebaseFirestore.instance,
-);
+final firestoreProvider = Provider<FirebaseFirestore>((ref) {
+  final db = FirebaseFirestore.instance;
+
+  // Enable offline persistence with a 100 MB cache (default is 40 MB).
+  // This lets the app read and write Firestore data while offline; writes
+  // are queued and synced automatically when connectivity is restored.
+  db.settings = const Settings(
+    persistenceEnabled: true,
+    cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+  );
+
+  return db;
+});

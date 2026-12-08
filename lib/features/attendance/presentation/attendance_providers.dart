@@ -45,6 +45,33 @@ final myTodayRecordProvider = Provider<AttendanceRecord?>((ref) {
   }
 });
 
+/// Resolves a single employee's displayName from `users/{uid}`.
+/// Falls back to the uid string if the document is missing.
+final employeeDisplayNameProvider =
+    FutureProvider.family<String, String>((ref, uid) async {
+  final db = ref.watch(firestoreProvider);
+  try {
+    final doc = await db.collection('users').doc(uid).get();
+    if (doc.exists) {
+      final name = doc.data()?['displayName'] as String?;
+      if (name != null && name.isNotEmpty) return name;
+      final email = doc.data()?['email'] as String?;
+      if (email != null && email.isNotEmpty) return email;
+    }
+    // Fall back to employees collection displayName fields.
+    final empDoc = await db.collection('employees').doc(uid).get();
+    if (empDoc.exists) {
+      final first = empDoc.data()?['firstName'] as String? ?? '';
+      final last = empDoc.data()?['lastName'] as String? ?? '';
+      final name = '$first $last'.trim();
+      if (name.isNotEmpty) return name;
+    }
+  } catch (_) {
+    // Network failure — return uid so the UI still renders.
+  }
+  return uid;
+});
+
 /// State of the clock action: in-flight flag + last error message.
 class ClockActionState {
   const ClockActionState({this.isInFlight = false, this.error});
