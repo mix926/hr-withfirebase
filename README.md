@@ -60,22 +60,52 @@ lib/
    ```
    Or manually place `google-services.json` → `android/app/` and `GoogleService-Info.plist` → `ios/Runner/`.
 
-3. Seed a user role (Admin SDK, once per user):
-   ```js
-   admin.auth().setCustomUserClaims(uid, { role: 'hr_admin' });
-   ```
-   Or create `users/{uid}` document with `{ role: "hr_admin" }`.
+3. Seed the workspace (creates the hr_admin claims + demo data):
 
-4. Deploy security rules:
    ```bash
-   firebase deploy --only firestore:rules
+   # 1) Firebase console → Project settings → Service accounts →
+   #    "Generate new private key", save as scripts/service-account.json
+   cd scripts && npm install
+   GOOGLE_APPLICATION_CREDENTIALS=service-account.json \
+   ADMIN_EMAIL=moengmix12345@gmail.com ADMIN_PASS='<your-password>' \
+   DEMO_PASS='Demo#2026' node seed.js
    ```
 
-5. `flutter run`
+   The admin user gets custom claim `{ role: 'hr_admin' }` plus a
+   `users/{uid}` document; six demo users, departments, shifts, salary
+   structures, leave balances, a pending leave request, onboarding
+   tasks, and audit seed entries are created. Re-running is safe (all
+   writes merge).
 
-## Required Firestore composite indexes
+4. Deploy security rules and indexes:
 
-Create via the Firebase console (it offers a one-click link on first query failure):
+   ```bash
+   firebase deploy --only firestore:rules,firestore:indexes,storage
+   ```
+
+   `firestore.indexes.json` is generated from the actual query shapes in
+   the repositories (16 composites; `audit_logs` needs none — single-field
+   `timestamp DESC` uses automatic indexes).
+
+5. Deploy Cloud Functions (requires the Blaze plan):
+
+   ```bash
+   cd functions && npm install
+   firebase deploy --only functions
+   ```
+
+   Includes: `onUserCreated` (users doc + leave balance provisioning),
+   `setUserRole` (hr_admin-only callable), `onLeaveRequestCreated`
+   (server-side balance guard that auto-rejects over-limit requests),
+   `onLeaveStatusChanged` / `onExpenseReviewed` (notifications + audit),
+   and `generatePayrollDraft` (monthly 1st, 00:30 UTC draft payslips
+   from `salary_structures`).
+
+6. `flutter run`
+
+## Firestore composite indexes
+
+All 16 composite indexes are defined in `firestore.indexes.json` and deployed by step 4 — no manual console creation needed. They map to the actual query shapes in the repositories:
 
 | Collection | Fields |
 |---|---|

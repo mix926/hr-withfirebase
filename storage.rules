@@ -1,0 +1,67 @@
+rules_version = '2';
+
+// HR System — Production Firebase Storage Security Rules
+//
+// Storage paths (must match the client upload code):
+//   employees/{employeeId}/avatar.jpg       — profile photo
+//   receipts/{employeeId}/{uuid}.{ext}     — expense claim receipts
+//
+// Role resolution mirrors firestore.rules: custom claim `role` wins,
+// `users/{uid}.role` is the fallback, default 'employee'.
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function claimRole() {
+      return request.auth.token.role;
+    }
+
+    function userDocRole() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function effectiveRole() {
+      return claimRole() != null ? claimRole() : userDocRole();
+    }
+
+    function isHrAdmin() {
+      return signedIn() && effectiveRole() == 'hr_admin';
+    }
+
+    // ── Profile avatars ─────────────────────────────────────────────────────
+    match /employees/{employeeId}/avatar.jpg {
+      // Anyone signed in can view profile photos (directory UI).
+      allow read: if signedIn();
+      // Owner uploads their own photo; HR can upload for anyone.
+      allow write: if signedIn()
+                   && (request.auth.uid == employeeId || isHrAdmin())
+                   && request.resource.size < 5 * 1024 * 1024
+                   && request.resource.contentType.matches('image/.*');
+      allow delete: if isHrAdmin();
+    }
+
+    // ── Expense receipts ────────────────────────────────────────────────────
+    match /receipts/{employeeId}/{fileName} {
+      // Reviewers (HR/finance) and the owner can view a receipt.
+      allow read: if signedIn()
+                   && (request.auth.uid == employeeId
+                       || effectiveRole() == 'hr_admin'
+                       || effectiveRole() == 'manager');
+      // Owner uploads receipts for their own claims, images only, 10 MB cap.
+      allow write: if signedIn()
+                   && request.auth.uid == employeeId
+                   && request.resource.size < 10 * 1024 * 1024
+                   && request.resource.contentType.matches('image/.*');
+      allow delete: if isHrAdmin();
+    }
+
+    // Everything else in the bucket: deny.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "//": "Runtime deps for scripts/seed.js. Install with: npm install",
+  "name": "hr-withfirebase-scripts",
+  "private": true,
+  "dependencies": {
+    "firebase-admin": "^12.7.0"
+  }
+}
