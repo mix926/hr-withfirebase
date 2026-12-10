@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/attendance/presentation/attendance_screen.dart';
 import '../../features/audit/presentation/audit_screen.dart';
+import '../../features/auth/domain/user_permissions.dart';
 import '../../features/auth/presentation/auth_providers.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
@@ -33,11 +34,36 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshListenable: refresh,
     redirect: (context, state) {
       final session = ref.read(sessionProvider);
-      final isOnLogin = state.matchedLocation == '/login';
+      final location = state.matchedLocation;
+      final isOnLogin = location == '/login';
+
+      // Still loading — let it settle.
       if (session.isLoading) return null;
-      final signedIn = session.value != null;
-      if (!signedIn) return isOnLogin ? null : '/login';
+
+      final user = session.value;
+
+      // Not signed in: redirect everything except /login to /login.
+      if (user == null) return isOnLogin ? null : '/login';
+
+      // Signed in on /login: go to the default landing.
       if (isOnLogin) return '/attendance';
+
+      // ── Role-based guards ──────────────────────────────────────────
+      // hr_admin only: /dashboard, /audit
+      if ((location.startsWith('/dashboard') ||
+              location.startsWith('/audit')) &&
+          !user.canViewDashboard) {
+        return '/attendance';
+      }
+
+      // hr_admin + manager only: /employees, /departments, /shifts
+      if ((location.startsWith('/employees') ||
+              location.startsWith('/departments') ||
+              location.startsWith('/shifts')) &&
+          !user.canViewFullDirectory) {
+        return '/attendance';
+      }
+
       return null;
     },
     routes: [
@@ -70,8 +96,6 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/employees/:id/edit',
             builder: (context, state) {
-              // The Employee object is passed via GoRouter extra when
-              // navigating from the detail screen.
               final emp = state.extra;
               if (emp is Employee) return EmployeeEditScreen(employee: emp);
               return EmployeeDetailScreen(

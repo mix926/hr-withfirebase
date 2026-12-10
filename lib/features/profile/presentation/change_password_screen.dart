@@ -74,7 +74,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
       }
     });
 
-    // No inner Scaffold — AppShell already provides one.
+    // AppShell already provides a Scaffold, so return the body content directly.
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Form(
@@ -82,7 +82,6 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Back link + header banner
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
@@ -94,99 +93,81 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
             const SizedBox(height: 8),
             _SecurityBanner(),
             const SizedBox(height: 28),
-
-              // ── Current password ─────────────────────────────────────────
-              TextFormField(
-                controller: _currentPasswordCtrl,
-                decoration: InputDecoration(
-                  labelText: 'Current password',
-                  prefixIcon: const Icon(Icons.lock_outline),
-                  border: const OutlineInputBorder(),
-                  suffixIcon: _VisibilityToggle(
-                    visible: _showCurrent,
-                    onToggle: () =>
-                        setState(() => _showCurrent = !_showCurrent),
-                  ),
+            TextFormField(
+              controller: _currentPasswordCtrl,
+              decoration: InputDecoration(
+                labelText: 'Current password',
+                prefixIcon: const Icon(Icons.lock_outline),
+                border: const OutlineInputBorder(),
+                suffixIcon: _VisibilityToggle(
+                  visible: _showCurrent,
+                  onToggle: () => setState(() => _showCurrent = !_showCurrent),
                 ),
-                obscureText: !_showCurrent,
-                textInputAction: TextInputAction.next,
-                validator: (v) =>
-                    (v == null || v.isEmpty) ? 'Required' : null,
               ),
-              const SizedBox(height: 16),
-
-              // ── New password ─────────────────────────────────────────────
-              TextFormField(
-                controller: _newPasswordCtrl,
-                decoration: InputDecoration(
-                  labelText: 'New password',
-                  prefixIcon: const Icon(Icons.lock_reset_outlined),
-                  border: const OutlineInputBorder(),
-                  helperText: 'At least 8 characters',
-                  suffixIcon: _VisibilityToggle(
-                    visible: _showNew,
-                    onToggle: () => setState(() => _showNew = !_showNew),
-                  ),
+              obscureText: !_showCurrent,
+              textInputAction: TextInputAction.next,
+              validator: (v) => (v == null || v.isEmpty) ? 'Required' : null,
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _newPasswordCtrl,
+              decoration: InputDecoration(
+                labelText: 'New password',
+                prefixIcon: const Icon(Icons.lock_reset_outlined),
+                border: const OutlineInputBorder(),
+                helperText: 'At least 8 characters',
+                suffixIcon: _VisibilityToggle(
+                  visible: _showNew,
+                  onToggle: () => setState(() => _showNew = !_showNew),
                 ),
-                obscureText: !_showNew,
-                textInputAction: TextInputAction.next,
-                validator: (v) {
-                  if (v == null || v.isEmpty) return 'Required';
-                  if (v.length < 8) return 'Must be at least 8 characters';
-                  return null;
-                },
               ),
-              const SizedBox(height: 16),
-
-              // ── Confirm password ─────────────────────────────────────────
-              TextFormField(
-                controller: _confirmPasswordCtrl,
-                decoration: InputDecoration(
-                  labelText: 'Confirm new password',
-                  prefixIcon: const Icon(Icons.check_circle_outline),
-                  border: const OutlineInputBorder(),
-                  suffixIcon: _VisibilityToggle(
-                    visible: _showConfirm,
-                    onToggle: () =>
-                        setState(() => _showConfirm = !_showConfirm),
-                  ),
+              obscureText: !_showNew,
+              textInputAction: TextInputAction.next,
+              validator: (v) {
+                if (v == null || v.isEmpty) return 'Required';
+                if (v.length < 8) return 'Must be at least 8 characters';
+                return null;
+              },
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _confirmPasswordCtrl,
+              decoration: InputDecoration(
+                labelText: 'Confirm new password',
+                prefixIcon: const Icon(Icons.check_circle_outline),
+                border: const OutlineInputBorder(),
+                suffixIcon: _VisibilityToggle(
+                  visible: _showConfirm,
+                  onToggle: () => setState(() => _showConfirm = !_showConfirm),
                 ),
-                obscureText: !_showConfirm,
-                textInputAction: TextInputAction.done,
-                onFieldSubmitted: (_) => _submit(),
-                validator: (v) {
-                  if (v == null || v.isEmpty) return 'Required';
-                  if (v != _newPasswordCtrl.text) {
-                    return 'Passwords do not match';
-                  }
-                  return null;
-                },
               ),
-              const SizedBox(height: 32),
-
-              // ── Strength indicator ───────────────────────────────────────
-              _PasswordStrengthBar(
-                password: _newPasswordCtrl.text,
-              ),
-              const SizedBox(height: 24),
-
-              // ── Submit ───────────────────────────────────────────────────
-              FilledButton.icon(
-                onPressed: isSaving ? null : _submit,
-                icon: isSaving
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(Icons.check),
-                label: Text(isSaving ? 'Updating…' : 'Update password'),
-              ),
-            ],
-          ),
+              obscureText: !_showConfirm,
+              textInputAction: TextInputAction.done,
+              onFieldSubmitted: (_) => _submit(),
+              validator: (v) {
+                if (v == null || v.isEmpty) return 'Required';
+                if (v != _newPasswordCtrl.text) return 'Passwords do not match';
+                return null;
+              },
+            ),
+            const SizedBox(height: 32),
+            _PasswordStrengthBar(password: _newPasswordCtrl.text),
+            const SizedBox(height: 24),
+            FilledButton.icon(
+              onPressed: isSaving ? null : _submit,
+              icon: isSaving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.check),
+              label: Text(isSaving ? 'Updating...' : 'Update password'),
+            ),
+          ],
         ),
       ),
     );

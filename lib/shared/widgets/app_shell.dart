@@ -2,12 +2,28 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../features/auth/domain/user_permissions.dart';
+import '../../features/auth/domain/user.dart';
 import '../../features/auth/presentation/auth_providers.dart';
 import '../../features/notifications/presentation/notification_providers.dart';
 import '../../features/profile/presentation/profile_providers.dart';
 
-typedef _Dest = ({String path, IconData icon, String label, bool allRoles});
+// ── Who can see a nav destination ────────────────────────────────────────────
+
+/// Which roles are permitted to see a nav destination.
+enum _Access {
+  /// All three roles.
+  all,
+
+  /// hr_admin and manager only.
+  hrAndManager,
+
+  /// hr_admin only.
+  hrOnly,
+}
+
+typedef _Dest = ({String path, IconData icon, String label, _Access access});
+
+// ── Shell ─────────────────────────────────────────────────────────────────────
 
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.child});
@@ -15,20 +31,31 @@ class AppShell extends ConsumerWidget {
   final Widget child;
 
   static const _destinations = <_Dest>[
-    (path: '/attendance',    icon: Icons.fact_check_outlined,    label: 'Attendance',    allRoles: true),
-    (path: '/leave',         icon: Icons.beach_access_outlined,  label: 'Leave',         allRoles: true),
-    (path: '/payroll',       icon: Icons.payments_outlined,      label: 'Payroll',       allRoles: true),
-    (path: '/expenses',      icon: Icons.receipt_long_outlined,  label: 'Expenses',      allRoles: true),
-    (path: '/performance',   icon: Icons.bar_chart_outlined,     label: 'Performance',   allRoles: true),
-    (path: '/onboarding',    icon: Icons.checklist_outlined,     label: 'Onboarding',    allRoles: true),
-    (path: '/employees',     icon: Icons.people_outline,         label: 'Directory',     allRoles: false),
-    (path: '/departments',   icon: Icons.business_outlined,      label: 'Departments',   allRoles: false),
-    (path: '/shifts',        icon: Icons.calendar_month_outlined,label: 'Shifts',        allRoles: false),
-    (path: '/dashboard',     icon: Icons.dashboard_outlined,     label: 'Dashboard',     allRoles: false),
-    (path: '/audit',         icon: Icons.history_edu_outlined,   label: 'Audit',         allRoles: false),
-    (path: '/notifications', icon: Icons.notifications_outlined, label: 'Alerts',        allRoles: true),
-    (path: '/profile',       icon: Icons.account_circle_outlined,label: 'Profile',       allRoles: true),
+    (path: '/attendance',    icon: Icons.fact_check_outlined,     label: 'Attendance',   access: _Access.all),
+    (path: '/leave',         icon: Icons.beach_access_outlined,   label: 'Leave',        access: _Access.all),
+    (path: '/payroll',       icon: Icons.payments_outlined,       label: 'Payroll',      access: _Access.all),
+    (path: '/expenses',      icon: Icons.receipt_long_outlined,   label: 'Expenses',     access: _Access.all),
+    (path: '/performance',   icon: Icons.bar_chart_outlined,      label: 'Performance',  access: _Access.all),
+    (path: '/onboarding',    icon: Icons.checklist_outlined,      label: 'Onboarding',   access: _Access.all),
+    (path: '/employees',     icon: Icons.people_outline,          label: 'Directory',    access: _Access.hrAndManager),
+    (path: '/departments',   icon: Icons.business_outlined,       label: 'Departments',  access: _Access.hrAndManager),
+    (path: '/shifts',        icon: Icons.calendar_month_outlined, label: 'Shifts',       access: _Access.hrAndManager),
+    (path: '/dashboard',     icon: Icons.dashboard_outlined,      label: 'Dashboard',    access: _Access.hrOnly),
+    (path: '/audit',         icon: Icons.history_edu_outlined,    label: 'Audit',        access: _Access.hrOnly),
+    (path: '/notifications', icon: Icons.notifications_outlined,  label: 'Alerts',       access: _Access.all),
+    (path: '/profile',       icon: Icons.account_circle_outlined, label: 'Profile',      access: _Access.all),
   ];
+
+  /// Returns destinations the current user is allowed to see.
+  static List<_Dest> _visibleFor(UserRole role) {
+    return _destinations.where((d) {
+      return switch (d.access) {
+        _Access.all          => true,
+        _Access.hrAndManager => role == UserRole.hrAdmin || role == UserRole.manager,
+        _Access.hrOnly       => role == UserRole.hrAdmin,
+      };
+    }).toList();
+  }
 
   String _title(String location) => switch (location) {
         '/employees'               => 'Employee Directory',
@@ -49,14 +76,12 @@ class AppShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final user    = ref.watch(currentUserProvider);
-    final canPriv = user?.canViewFullDirectory ?? false;
-    final unread  = ref.watch(unreadNotificationsProvider).value?.length ?? 0;
+    final user   = ref.watch(currentUserProvider);
+    final role   = user?.role ?? UserRole.employee;
+    final unread = ref.watch(unreadNotificationsProvider).value?.length ?? 0;
 
-    // Read location from the shell's own context — always valid here.
     final location = GoRouterState.of(context).matchedLocation;
-
-    final dests = _destinations.where((d) => d.allRoles || canPriv).toList();
+    final dests    = _visibleFor(role);
 
     Widget iconFor(_Dest d) {
       if (d.path == '/notifications' && unread > 0) {
@@ -70,7 +95,6 @@ class AppShell extends ConsumerWidget {
       return i < 0 ? 0 : i;
     }();
 
-    // Navigation callback using the shell's context (always has GoRouter).
     void navigateTo(String path) => context.go(path);
     void signOut() => ref.read(loginControllerProvider.notifier).signOut();
 
@@ -95,8 +119,7 @@ class AppShell extends ConsumerWidget {
                 child: Scaffold(
                   appBar: PreferredSize(
                     preferredSize: const Size.fromHeight(64),
-                    child: _DesktopTopBar(
-                        title: _title(location), user: user),
+                    child: _DesktopTopBar(title: _title(location), user: user),
                   ),
                   body: child,
                 ),
