@@ -42,34 +42,59 @@ class ExpensesScreen extends ConsumerWidget {
     });
 
     if (!canReview) {
-      return _MyExpensesTab(
-        onSubmit: () => _openSubmitSheet(context),
+      // No inner Scaffold — just stack the FAB using a Stack/Positioned approach.
+      return Stack(
+        children: [
+          _MyExpensesBody(),
+          Positioned(
+            bottom: 16,
+            right: 16,
+            child: FloatingActionButton.extended(
+              onPressed: () => _openSubmitSheet(context),
+              icon: const Icon(Icons.add),
+              label: const Text('Submit claim'),
+            ),
+          ),
+        ],
       );
     }
 
+    // Admin path: TabBar + TabBarView without an extra Scaffold.
     return DefaultTabController(
       length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Expenses'),
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'My Expenses'),
-              Tab(text: 'Pending Approvals'),
+      child: Stack(
+        children: [
+          Column(
+            children: [
+              Material(
+                color: Theme.of(context).colorScheme.surface,
+                child: const TabBar(
+                  tabs: [
+                    Tab(text: 'My Expenses'),
+                    Tab(text: 'Pending Approvals'),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    _MyExpensesBody(),
+                    _PendingApprovalsTab(),
+                  ],
+                ),
+              ),
             ],
           ),
-        ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () => _openSubmitSheet(context),
-          icon: const Icon(Icons.add),
-          label: const Text('Submit claim'),
-        ),
-        body: TabBarView(
-          children: [
-            _MyExpensesBody(),
-            _PendingApprovalsTab(),
-          ],
-        ),
+          Positioned(
+            bottom: 16,
+            right: 16,
+            child: FloatingActionButton.extended(
+              onPressed: () => _openSubmitSheet(context),
+              icon: const Icon(Icons.add),
+              label: const Text('Submit claim'),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -79,26 +104,6 @@ class ExpensesScreen extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       builder: (_) => const _ExpenseSubmitSheet(),
-    );
-  }
-}
-
-// ── My expenses tab (wraps scaffold for the non-admin path) ──────────────────
-
-class _MyExpensesTab extends StatelessWidget {
-  const _MyExpensesTab({required this.onSubmit});
-
-  final VoidCallback onSubmit;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: _MyExpensesBody(),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: onSubmit,
-        icon: const Icon(Icons.add),
-        label: const Text('Submit claim'),
-      ),
     );
   }
 }

@@ -54,36 +54,40 @@ class _PayslipListScreenState extends ConsumerState<PayslipListScreen>
     final user = ref.watch(currentUserProvider);
     final isAdmin = user?.canViewCompensation ?? false;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Payslips'),
-        bottom: isAdmin
-            ? TabBar(
-                controller: _tabs,
-                tabs: const [
-                  Tab(text: 'My Payslips'),
-                  Tab(text: 'All Employees'),
-                ],
-              )
-            : null,
-      ),
-      body: isAdmin
-          ? TabBarView(
-              controller: _tabs,
-              children: [
-                _MyPayslipsTab(),
-                _AdminPayslipsTab(
-                  month: _selectedMonth,
-                  year: _selectedYear,
-                  onMonthYearChanged: (m, y) =>
-                      setState(() {
-                        _selectedMonth = m;
-                        _selectedYear = y;
-                      }),
-                ),
-              ],
-            )
-          : _MyPayslipsTab(),
+    // No inner Scaffold — AppShell already provides one.
+    if (!isAdmin) {
+      return _MyPayslipsTab();
+    }
+
+    return Column(
+      children: [
+        Material(
+          color: Theme.of(context).colorScheme.surface,
+          child: TabBar(
+            controller: _tabs,
+            tabs: const [
+              Tab(text: 'My Payslips'),
+              Tab(text: 'All Employees'),
+            ],
+          ),
+        ),
+        Expanded(
+          child: TabBarView(
+            controller: _tabs,
+            children: [
+              _MyPayslipsTab(),
+              _AdminPayslipsTab(
+                month: _selectedMonth,
+                year: _selectedYear,
+                onMonthYearChanged: (m, y) => setState(() {
+                  _selectedMonth = m;
+                  _selectedYear = y;
+                }),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

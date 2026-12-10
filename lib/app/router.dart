@@ -18,6 +18,8 @@ import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/payroll/presentation/payslip_list_screen.dart';
 import '../../features/performance/presentation/performance_screen.dart';
+import '../../features/profile/presentation/change_password_screen.dart';
+import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/shifts/presentation/shifts_screen.dart';
 import '../../shared/widgets/app_shell.dart';
 
@@ -58,6 +60,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/dashboard',     builder: (context, state) => const DashboardScreen()),
           GoRoute(path: '/audit',         builder: (context, state) => const AuditScreen()),
           GoRoute(path: '/notifications', builder: (context, state) => const NotificationsScreen()),
+          GoRoute(path: '/profile',       builder: (context, state) => const ProfileScreen()),
+          GoRoute(path: '/profile/change-password', builder: (context, state) => const ChangePasswordScreen()),
           GoRoute(
             path: '/employees/:id',
             builder: (context, state) =>

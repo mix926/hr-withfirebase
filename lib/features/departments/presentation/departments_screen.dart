@@ -52,46 +52,52 @@ class DepartmentsScreen extends ConsumerWidget {
       }
     });
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Departments')),
-      floatingActionButton: canEdit
-          ? FloatingActionButton(
+    // No inner Scaffold — AppShell already provides one.
+    // FAB is rendered via Stack/Positioned to avoid a nested Scaffold.
+    return Stack(
+      children: [
+        departments.when(
+          loading: () => const LoadingShimmer(),
+          error: (error, _) => ErrorView(
+            message:
+                error is Failure ? error.message : 'Failed to load departments.',
+            onRetry: () => ref.invalidate(departmentsStreamProvider),
+          ),
+          data: (list) {
+            if (list.isEmpty) {
+              return EmptyStateView(
+                message: 'No departments yet.',
+                onReset: canEdit
+                    ? () => _showUpsertDialog(context, ref)
+                    : null,
+              );
+            }
+            return ListView.builder(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              itemCount: list.length,
+              itemBuilder: (context, index) {
+                final dept = list[index];
+                return _DepartmentTile(
+                  department: dept,
+                  canEdit: canEdit,
+                  onEdit: () => _showUpsertDialog(context, ref, existing: dept),
+                  onDelete: () => _confirmDelete(context, ref, dept),
+                );
+              },
+            );
+          },
+        ),
+        if (canEdit)
+          Positioned(
+            bottom: 16,
+            right: 16,
+            child: FloatingActionButton(
               onPressed: () => _showUpsertDialog(context, ref),
               tooltip: 'Add department',
               child: const Icon(Icons.add),
-            )
-          : null,
-      body: departments.when(
-        loading: () => const LoadingShimmer(),
-        error: (error, _) => ErrorView(
-          message:
-              error is Failure ? error.message : 'Failed to load departments.',
-          onRetry: () => ref.invalidate(departmentsStreamProvider),
-        ),
-        data: (list) {
-          if (list.isEmpty) {
-            return EmptyStateView(
-              message: 'No departments yet.',
-              onReset: canEdit
-                  ? () => _showUpsertDialog(context, ref)
-                  : null,
-            );
-          }
-          return ListView.builder(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            itemCount: list.length,
-            itemBuilder: (context, index) {
-              final dept = list[index];
-              return _DepartmentTile(
-                department: dept,
-                canEdit: canEdit,
-                onEdit: () => _showUpsertDialog(context, ref, existing: dept),
-                onDelete: () => _confirmDelete(context, ref, dept),
-              );
-            },
-          );
-        },
-      ),
+            ),
+          ),
+      ],
     );
   }
 

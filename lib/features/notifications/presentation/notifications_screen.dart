@@ -32,45 +32,52 @@ class NotificationsScreen extends ConsumerWidget {
       }
     });
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Notifications'),
-        actions: [
-          TextButton.icon(
-            onPressed: () => controller.markAllRead(),
-            icon: const Icon(Icons.done_all),
-            label: const Text('Mark all read'),
+    // No inner Scaffold — AppShell already provides one.
+    // The "mark all read" action is surfaced as a header row instead of AppBar.
+    return Column(
+      children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: TextButton.icon(
+              onPressed: () => controller.markAllRead(),
+              icon: const Icon(Icons.done_all),
+              label: const Text('Mark all read'),
+            ),
           ),
-        ],
-      ),
-      body: allAsync.when(
-        loading: () => const LoadingShimmer(),
-        error: (error, _) => ErrorView(
-          message: error is Failure
-              ? error.message
-              : 'Failed to load notifications.',
-          onRetry: () => ref.invalidate(allNotificationsProvider),
         ),
-        data: (notifications) {
-          if (notifications.isEmpty) {
-            return const EmptyStateView(message: 'No notifications yet.');
-          }
-          return ListView.builder(
-            itemCount: notifications.length,
-            itemBuilder: (context, index) {
-              final n = notifications[index];
-              return _NotificationTile(
-                notification: n,
-                onTap: () {
-                  if (!n.isRead) {
-                    controller.markRead(n.id);
-                  }
+        Expanded(
+          child: allAsync.when(
+            loading: () => const LoadingShimmer(),
+            error: (error, _) => ErrorView(
+              message: error is Failure
+                  ? error.message
+                  : 'Failed to load notifications.',
+              onRetry: () => ref.invalidate(allNotificationsProvider),
+            ),
+            data: (notifications) {
+              if (notifications.isEmpty) {
+                return const EmptyStateView(message: 'No notifications yet.');
+              }
+              return ListView.builder(
+                itemCount: notifications.length,
+                itemBuilder: (context, index) {
+                  final n = notifications[index];
+                  return _NotificationTile(
+                    notification: n,
+                    onTap: () {
+                      if (!n.isRead) {
+                        controller.markRead(n.id);
+                      }
+                    },
+                  );
                 },
               );
             },
-          );
-        },
-      ),
+          ),
+        ),
+      ],
     );
   }
 }

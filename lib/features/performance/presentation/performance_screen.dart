@@ -39,52 +39,59 @@ class PerformanceScreen extends ConsumerWidget {
       }
     });
 
-    return Scaffold(
-      body: canManage
-          ? DefaultTabController(
-              length: 2,
-              child: Column(
-                children: [
-                  const TabBar(
-                    tabs: [
-                      Tab(text: 'My Reviews'),
-                      Tab(text: 'Team'),
-                    ],
-                  ),
-                  Expanded(
-                    child: TabBarView(
-                      children: [
-                        Consumer(builder: (context, ref, _) {
-                          return _ReviewList(
-                            reviews: ref.watch(myReviewsProvider),
-                            onRetry: () => ref.invalidate(myReviewsProvider),
-                          );
-                        }),
-                        Consumer(builder: (context, ref, _) {
-                          return _ReviewList(
-                            reviews: ref.watch(teamReviewsProvider),
-                            onRetry: () => ref.invalidate(teamReviewsProvider),
-                          );
-                        }),
-                      ],
-                    ),
-                  ),
+    // No inner Scaffold — AppShell already provides one.
+    if (!canManage) {
+      return Consumer(builder: (context, ref, _) {
+        return _ReviewList(
+          reviews: ref.watch(myReviewsProvider),
+          onRetry: () => ref.invalidate(myReviewsProvider),
+        );
+      });
+    }
+
+    return Stack(
+      children: [
+        DefaultTabController(
+          length: 2,
+          child: Column(
+            children: [
+              const TabBar(
+                tabs: [
+                  Tab(text: 'My Reviews'),
+                  Tab(text: 'Team'),
                 ],
               ),
-            )
-          : Consumer(builder: (context, ref, _) {
-              return _ReviewList(
-                reviews: ref.watch(myReviewsProvider),
-                onRetry: () => ref.invalidate(myReviewsProvider),
-              );
-            }),
-      floatingActionButton: canManage
-          ? FloatingActionButton(
-              tooltip: 'New review',
-              onPressed: () => _openReviewForm(context, ref, null),
-              child: const Icon(Icons.add),
-            )
-          : null,
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    Consumer(builder: (context, ref, _) {
+                      return _ReviewList(
+                        reviews: ref.watch(myReviewsProvider),
+                        onRetry: () => ref.invalidate(myReviewsProvider),
+                      );
+                    }),
+                    Consumer(builder: (context, ref, _) {
+                      return _ReviewList(
+                        reviews: ref.watch(teamReviewsProvider),
+                        onRetry: () => ref.invalidate(teamReviewsProvider),
+                      );
+                    }),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        Positioned(
+          bottom: 16,
+          right: 16,
+          child: FloatingActionButton(
+            tooltip: 'New review',
+            onPressed: () => _openReviewForm(context, ref, null),
+            child: const Icon(Icons.add),
+          ),
+        ),
+      ],
     );
   }
 
