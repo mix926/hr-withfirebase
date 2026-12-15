@@ -9,19 +9,15 @@ import '../../features/profile/presentation/profile_providers.dart';
 
 // ── Who can see a nav destination ────────────────────────────────────────────
 
-/// Which roles are permitted to see a nav destination.
-enum _Access {
-  /// All three roles.
-  all,
+enum _Access { all, hrAndManager, hrOnly }
 
-  /// hr_admin and manager only.
-  hrAndManager,
-
-  /// hr_admin only.
-  hrOnly,
-}
-
-typedef _Dest = ({String path, IconData icon, String label, _Access access});
+typedef _Dest = ({
+  String path,
+  IconData icon,
+  IconData iconFilled,
+  String label,
+  _Access access,
+});
 
 // ── Shell ─────────────────────────────────────────────────────────────────────
 
@@ -31,22 +27,99 @@ class AppShell extends ConsumerWidget {
   final Widget child;
 
   static const _destinations = <_Dest>[
-    (path: '/attendance',    icon: Icons.fact_check_outlined,     label: 'Attendance',   access: _Access.all),
-    (path: '/leave',         icon: Icons.beach_access_outlined,   label: 'Leave',        access: _Access.all),
-    (path: '/payroll',       icon: Icons.payments_outlined,       label: 'Payroll',      access: _Access.all),
-    (path: '/expenses',      icon: Icons.receipt_long_outlined,   label: 'Expenses',     access: _Access.all),
-    (path: '/performance',   icon: Icons.bar_chart_outlined,      label: 'Performance',  access: _Access.all),
-    (path: '/onboarding',    icon: Icons.checklist_outlined,      label: 'Onboarding',   access: _Access.all),
-    (path: '/employees',     icon: Icons.people_outline,          label: 'Directory',    access: _Access.hrAndManager),
-    (path: '/departments',   icon: Icons.business_outlined,       label: 'Departments',  access: _Access.hrAndManager),
-    (path: '/shifts',        icon: Icons.calendar_month_outlined, label: 'Shifts',       access: _Access.hrAndManager),
-    (path: '/dashboard',     icon: Icons.dashboard_outlined,      label: 'Dashboard',    access: _Access.hrOnly),
-    (path: '/audit',         icon: Icons.history_edu_outlined,    label: 'Audit',        access: _Access.hrOnly),
-    (path: '/notifications', icon: Icons.notifications_outlined,  label: 'Alerts',       access: _Access.all),
-    (path: '/profile',       icon: Icons.account_circle_outlined, label: 'Profile',      access: _Access.all),
+    (
+      path: '/attendance',
+      icon: Icons.fact_check_outlined,
+      iconFilled: Icons.fact_check,
+      label: 'Attendance',
+      access: _Access.all,
+    ),
+    (
+      path: '/leave',
+      icon: Icons.beach_access_outlined,
+      iconFilled: Icons.beach_access,
+      label: 'Leave',
+      access: _Access.all,
+    ),
+    (
+      path: '/payroll',
+      icon: Icons.payments_outlined,
+      iconFilled: Icons.payments,
+      label: 'Payroll',
+      access: _Access.all,
+    ),
+    (
+      path: '/expenses',
+      icon: Icons.receipt_long_outlined,
+      iconFilled: Icons.receipt_long,
+      label: 'Expenses',
+      access: _Access.all,
+    ),
+    (
+      path: '/performance',
+      icon: Icons.bar_chart_outlined,
+      iconFilled: Icons.bar_chart,
+      label: 'Performance',
+      access: _Access.all,
+    ),
+    (
+      path: '/onboarding',
+      icon: Icons.checklist_outlined,
+      iconFilled: Icons.checklist,
+      label: 'Onboarding',
+      access: _Access.all,
+    ),
+    (
+      path: '/employees',
+      icon: Icons.people_outline,
+      iconFilled: Icons.people,
+      label: 'Directory',
+      access: _Access.hrAndManager,
+    ),
+    (
+      path: '/departments',
+      icon: Icons.business_outlined,
+      iconFilled: Icons.business,
+      label: 'Departments',
+      access: _Access.hrAndManager,
+    ),
+    (
+      path: '/shifts',
+      icon: Icons.calendar_month_outlined,
+      iconFilled: Icons.calendar_month,
+      label: 'Shifts',
+      access: _Access.hrAndManager,
+    ),
+    (
+      path: '/dashboard',
+      icon: Icons.dashboard_outlined,
+      iconFilled: Icons.dashboard,
+      label: 'Dashboard',
+      access: _Access.hrOnly,
+    ),
+    (
+      path: '/audit',
+      icon: Icons.history_edu_outlined,
+      iconFilled: Icons.history_edu,
+      label: 'Audit',
+      access: _Access.hrOnly,
+    ),
+    (
+      path: '/notifications',
+      icon: Icons.notifications_outlined,
+      iconFilled: Icons.notifications,
+      label: 'Alerts',
+      access: _Access.all,
+    ),
+    (
+      path: '/profile',
+      icon: Icons.account_circle_outlined,
+      iconFilled: Icons.account_circle,
+      label: 'Profile',
+      access: _Access.all,
+    ),
   ];
 
-  /// Returns destinations the current user is allowed to see.
   static List<_Dest> _visibleFor(UserRole role) {
     return _destinations.where((d) {
       return switch (d.access) {
@@ -83,11 +156,12 @@ class AppShell extends ConsumerWidget {
     final location = GoRouterState.of(context).matchedLocation;
     final dests    = _visibleFor(role);
 
-    Widget iconFor(_Dest d) {
+    Widget iconFor(_Dest d, {bool selected = false}) {
+      final icon = Icon(selected ? d.iconFilled : d.icon);
       if (d.path == '/notifications' && unread > 0) {
-        return Badge(label: Text('$unread'), child: Icon(d.icon));
+        return Badge(label: Text('$unread'), child: icon);
       }
-      return Icon(d.icon);
+      return icon;
     }
 
     final selectedIndex = () {
@@ -108,12 +182,12 @@ class AppShell extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _ExtendedSidebar(
-                dests: dests,
-                location: location,
-                iconFor: iconFor,
-                user: user,
+                dests:      dests,
+                location:   location,
+                iconFor:    iconFor,
+                user:       user,
                 onNavigate: navigateTo,
-                onSignOut: signOut,
+                onSignOut:  signOut,
               ),
               Expanded(
                 child: Scaffold(
@@ -139,11 +213,15 @@ class AppShell extends ConsumerWidget {
                 selectedIndex: selectedIndex,
                 onDestinationSelected: (i) => navigateTo(dests[i].path),
                 labelType: NavigationRailLabelType.all,
+                useIndicator: true,
+                minWidth: 72,
                 destinations: [
                   for (final d in dests)
                     NavigationRailDestination(
-                      icon: iconFor(d),
-                      label: Text(d.label),
+                      icon:         iconFor(d),
+                      selectedIcon: iconFor(d, selected: true),
+                      label:        Text(d.label),
+                      padding:      const EdgeInsets.symmetric(vertical: 2),
                     ),
                 ],
               ),
@@ -155,28 +233,35 @@ class AppShell extends ConsumerWidget {
       }
 
       // ── Mobile (< 720px) ────────────────────────────────────────────
+      // First 5 dests in the bottom nav; the rest go in the drawer.
       final bottomDests = dests.take(5).toList();
       final drawerDests = dests.skip(5).toList();
+
+      final bottomIndex =
+          selectedIndex < bottomDests.length ? selectedIndex : 0;
 
       return Scaffold(
         appBar: _buildAppBar(context, ref, location, user),
         drawer: drawerDests.isEmpty
             ? null
             : _MobileDrawer(
-                dests: drawerDests,
-                location: location,
-                user: user,
-                iconFor: iconFor,
+                dests:      drawerDests,
+                location:   location,
+                user:       user,
+                iconFor:    iconFor,
                 onNavigate: navigateTo,
               ),
         body: child,
         bottomNavigationBar: NavigationBar(
-          selectedIndex:
-              selectedIndex < bottomDests.length ? selectedIndex : 0,
+          selectedIndex: bottomIndex,
           onDestinationSelected: (i) => navigateTo(bottomDests[i].path),
           destinations: [
             for (final d in bottomDests)
-              NavigationDestination(icon: iconFor(d), label: d.label),
+              NavigationDestination(
+                icon:         iconFor(d),
+                selectedIcon: iconFor(d, selected: true),
+                label:        d.label,
+              ),
           ],
         ),
       );
@@ -189,14 +274,22 @@ class AppShell extends ConsumerWidget {
     String location,
     dynamic user,
   ) {
+    final colorScheme = Theme.of(context).colorScheme;
     return AppBar(
       title: Text(_title(location)),
       actions: [
         Padding(
           padding: const EdgeInsets.only(right: 8),
           child: Chip(
+            avatar: CircleAvatar(
+              radius: 10,
+              backgroundColor: colorScheme.primary,
+              child: Icon(Icons.person, color: colorScheme.onPrimary, size: 12),
+            ),
             label: Text(user?.role.label ?? ''),
             visualDensity: VisualDensity.compact,
+            backgroundColor: colorScheme.secondaryContainer,
+            side: BorderSide.none,
           ),
         ),
         IconButton(
@@ -211,7 +304,7 @@ class AppShell extends ConsumerWidget {
 }
 
 // ────────────────────────────────────────────────────────────────────────────
-// Extended sidebar — receives callbacks, never calls context.go itself
+// Extended sidebar
 // ────────────────────────────────────────────────────────────────────────────
 
 class _ExtendedSidebar extends ConsumerWidget {
@@ -226,14 +319,14 @@ class _ExtendedSidebar extends ConsumerWidget {
 
   final List<_Dest> dests;
   final String location;
-  final Widget Function(_Dest) iconFor;
+  final Widget Function(_Dest, {bool selected}) iconFor;
   final dynamic user;
   final void Function(String) onNavigate;
   final VoidCallback onSignOut;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final colorScheme  = Theme.of(context).colorScheme;
     final profileAsync = ref.watch(profileProvider);
 
     final photoUrl    = profileAsync.value?.photoUrl;
@@ -271,15 +364,20 @@ class _ExtendedSidebar extends ConsumerWidget {
                     color: colorScheme.primary,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.people, color: Colors.white, size: 20),
+                  child: Icon(
+                    Icons.people,
+                    color: colorScheme.onPrimary,
+                    size: 20,
+                  ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     'HR System',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                    style:
+                        Theme.of(context).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
                   ),
                 ),
               ],
@@ -291,14 +389,16 @@ class _ExtendedSidebar extends ConsumerWidget {
           // ── Nav items ──────────────────────────────────────────────
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+              padding:
+                  const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
               children: [
                 for (final d in dests)
                   _SidebarTile(
-                    dest: d,
+                    dest:       d,
                     isSelected: location.startsWith(d.path),
-                    icon: iconFor(d),
-                    onTap: () => onNavigate(d.path),
+                    icon:       iconFor(d,
+                        selected: location.startsWith(d.path)),
+                    onTap:      () => onNavigate(d.path),
                   ),
               ],
             ),
@@ -309,6 +409,7 @@ class _ExtendedSidebar extends ConsumerWidget {
           // ── User footer ────────────────────────────────────────────
           InkWell(
             onTap: () => onNavigate('/profile'),
+            borderRadius: BorderRadius.zero,
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Row(
@@ -316,7 +417,7 @@ class _ExtendedSidebar extends ConsumerWidget {
                   CircleAvatar(
                     radius: 18,
                     backgroundImage:
-                        photoUrl != null && photoUrl.isNotEmpty
+                        (photoUrl != null && photoUrl.isNotEmpty)
                             ? NetworkImage(photoUrl)
                             : null,
                     backgroundColor: colorScheme.primaryContainer,
@@ -341,21 +442,28 @@ class _ExtendedSidebar extends ConsumerWidget {
                           displayName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.labelLarge,
+                          style:
+                              Theme.of(context).textTheme.labelLarge,
                         ),
                         Text(
                           user?.role.label ?? '',
-                          style: Theme.of(context).textTheme.labelSmall,
+                          style:
+                              Theme.of(context).textTheme.labelSmall,
                         ),
                       ],
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'Sign out',
-                    icon: Icon(Icons.logout,
-                        size: 18, color: colorScheme.onSurfaceVariant),
-                    onPressed: onSignOut,
-                    visualDensity: VisualDensity.compact,
+                  Tooltip(
+                    message: 'Sign out',
+                    child: IconButton(
+                      icon: Icon(
+                        Icons.logout,
+                        size: 18,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                      onPressed: onSignOut,
+                      visualDensity: VisualDensity.compact,
+                    ),
                   ),
                 ],
               ),
@@ -393,7 +501,7 @@ class _SidebarTile extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: onTap,
+          onTap:        onTap,
           borderRadius: BorderRadius.circular(10),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 150),
@@ -467,7 +575,10 @@ class _DesktopTopBar extends StatelessWidget implements PreferredSizeWidget {
       ),
       child: Row(
         children: [
-          Text(title, style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            title,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           const Spacer(),
           Chip(
             label: Text(user?.role.label ?? ''),
@@ -497,7 +608,7 @@ class _MobileDrawer extends StatelessWidget {
   final List<_Dest> dests;
   final String location;
   final dynamic user;
-  final Widget Function(_Dest) iconFor;
+  final Widget Function(_Dest, {bool selected}) iconFor;
   final void Function(String) onNavigate;
 
   @override
@@ -525,18 +636,24 @@ class _MobileDrawer extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   user?.role.label ?? '',
-                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 12,
+                  ),
                 ),
               ],
             ),
           ),
           for (final d in dests)
             ListTile(
-              leading: iconFor(d),
+              leading: iconFor(d, selected: location.startsWith(d.path)),
               title: Text(d.label),
               selected: location.startsWith(d.path),
               selectedTileColor:
                   colorScheme.primaryContainer.withValues(alpha: 0.3),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
               onTap: () {
                 Navigator.pop(context);
                 onNavigate(d.path);

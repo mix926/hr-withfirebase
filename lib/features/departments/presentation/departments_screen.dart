@@ -5,6 +5,7 @@ import '../../../core/errors/failure.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/loading_shimmer.dart';
+import '../../../shared/widgets/responsive_layout.dart';
 import '../../auth/domain/user_permissions.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../domain/department.dart';
@@ -72,6 +73,32 @@ class DepartmentsScreen extends ConsumerWidget {
                     : null,
               );
             }
+            // Responsive: grid on tablet/desktop, list on mobile.
+            if (context.isDesktop || context.isTablet) {
+              return SingleChildScrollView(
+                padding: responsivePadding(context),
+                child: ContentConstraint(
+                  child: AdaptiveGrid(
+                    mobileColumns:  1,
+                    tabletColumns:  2,
+                    desktopColumns: 3,
+                    spacing:        16,
+                    children: list
+                        .map(
+                          (dept) => _DepartmentCard(
+                            department: dept,
+                            canEdit:    canEdit,
+                            onEdit:     () =>
+                                _showUpsertDialog(context, ref, existing: dept),
+                            onDelete:   () =>
+                                _confirmDelete(context, ref, dept),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ),
+              );
+            }
             return ListView.builder(
               padding: const EdgeInsets.symmetric(vertical: 8),
               itemCount: list.length,
@@ -79,9 +106,10 @@ class DepartmentsScreen extends ConsumerWidget {
                 final dept = list[index];
                 return _DepartmentTile(
                   department: dept,
-                  canEdit: canEdit,
-                  onEdit: () => _showUpsertDialog(context, ref, existing: dept),
-                  onDelete: () => _confirmDelete(context, ref, dept),
+                  canEdit:    canEdit,
+                  onEdit:     () =>
+                      _showUpsertDialog(context, ref, existing: dept),
+                  onDelete:   () => _confirmDelete(context, ref, dept),
                 );
               },
             );
@@ -175,6 +203,95 @@ class _DepartmentTile extends StatelessWidget {
                 ],
               )
             : null,
+      ),
+    );
+  }
+}
+
+/// Card-style department widget for desktop/tablet grid.
+class _DepartmentCard extends StatelessWidget {
+  const _DepartmentCard({
+    required this.department,
+    required this.canEdit,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  final Department department;
+  final bool canEdit;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final initial =
+        department.name.isNotEmpty ? department.name[0].toUpperCase() : '?';
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor: colorScheme.primaryContainer,
+                  child: Text(
+                    initial,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: colorScheme.onPrimaryContainer,
+                    ),
+                  ),
+                ),
+                const Spacer(),
+                if (department.headCount > 0)
+                  Chip(
+                    label: Text('${department.headCount}'),
+                    avatar: const Icon(Icons.people_outline, size: 14),
+                    visualDensity: VisualDensity.compact,
+                    side: BorderSide.none,
+                    backgroundColor: colorScheme.secondaryContainer,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(department.name,
+                style: Theme.of(context).textTheme.titleMedium),
+            if (department.description != null &&
+                department.description!.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                department.description!,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+            if (canEdit) ...[
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    tooltip: 'Edit',
+                    onPressed: onEdit,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline, size: 18),
+                    tooltip: 'Delete',
+                    onPressed: onDelete,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

@@ -5,6 +5,7 @@ import '../../../core/errors/failure.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/loading_shimmer.dart';
+import '../../../shared/widgets/responsive_layout.dart';
 import '../domain/app_notification.dart';
 import 'notification_providers.dart';
 
@@ -33,17 +34,20 @@ class NotificationsScreen extends ConsumerWidget {
     });
 
     // No inner Scaffold — AppShell already provides one.
-    // The "mark all read" action is surfaced as a header row instead of AppBar.
     return Column(
       children: [
-        Align(
-          alignment: Alignment.centerRight,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: TextButton.icon(
-              onPressed: () => controller.markAllRead(),
-              icon: const Icon(Icons.done_all),
-              label: const Text('Mark all read'),
+        // "Mark all read" action — centered and constrained on wide screens
+        ContentConstraint(
+          maxWidth: kNarrowMaxWidth,
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: TextButton.icon(
+                onPressed: () => controller.markAllRead(),
+                icon: const Icon(Icons.done_all),
+                label: const Text('Mark all read'),
+              ),
             ),
           ),
         ),
@@ -58,9 +62,17 @@ class NotificationsScreen extends ConsumerWidget {
             ),
             data: (notifications) {
               if (notifications.isEmpty) {
-                return const EmptyStateView(message: 'No notifications yet.');
+                return const EmptyStateView(title: 'No notifications yet.');
               }
+              // On wide screens, center the list and cap its width.
               return ListView.builder(
+                padding: EdgeInsets.symmetric(
+                  horizontal: context.isDesktop
+                      ? (MediaQuery.sizeOf(context).width - kNarrowMaxWidth)
+                              .clamp(0.0, double.infinity) /
+                          2
+                      : 0,
+                ),
                 itemCount: notifications.length,
                 itemBuilder: (context, index) {
                   final n = notifications[index];

@@ -8,6 +8,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/loading_shimmer.dart';
+import '../../../shared/widgets/responsive_layout.dart';
 import '../../auth/domain/user_permissions.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../domain/expense_claim.dart';
@@ -41,8 +42,31 @@ class ExpensesScreen extends ConsumerWidget {
       }
     });
 
+    return ResponsiveLayout(
+      mobile: _MobileLayout(canReview: canReview),
+      tablet: _DesktopLayout(canReview: canReview),
+      desktop: _DesktopLayout(canReview: canReview),
+    );
+  }
+
+  static void openSubmitSheet(BuildContext context) {
+    showResponsiveModal<void>(
+      context: context,
+      builder: (_) => const _ExpenseSubmitSheet(),
+    );
+  }
+}
+
+// ── Mobile layout (original Stack + FAB approach) ─────────────────────────────
+
+class _MobileLayout extends StatelessWidget {
+  const _MobileLayout({required this.canReview});
+
+  final bool canReview;
+
+  @override
+  Widget build(BuildContext context) {
     if (!canReview) {
-      // No inner Scaffold — just stack the FAB using a Stack/Positioned approach.
       return Stack(
         children: [
           Positioned.fill(child: _MyExpensesBody()),
@@ -50,7 +74,7 @@ class ExpensesScreen extends ConsumerWidget {
             bottom: 16,
             right: 16,
             child: FloatingActionButton.extended(
-              onPressed: () => _openSubmitSheet(context),
+              onPressed: () => ExpensesScreen.openSubmitSheet(context),
               icon: const Icon(Icons.add),
               label: const Text('Submit claim'),
             ),
@@ -91,7 +115,7 @@ class ExpensesScreen extends ConsumerWidget {
             bottom: 16,
             right: 16,
             child: FloatingActionButton.extended(
-              onPressed: () => _openSubmitSheet(context),
+              onPressed: () => ExpensesScreen.openSubmitSheet(context),
               icon: const Icon(Icons.add),
               label: const Text('Submit claim'),
             ),
@@ -100,12 +124,143 @@ class ExpensesScreen extends ConsumerWidget {
       ),
     );
   }
+}
 
-  void _openSubmitSheet(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => const _ExpenseSubmitSheet(),
+// ── Desktop / tablet two-column layout ───────────────────────────────────────
+
+class _DesktopLayout extends StatelessWidget {
+  const _DesktopLayout({required this.canReview});
+
+  final bool canReview;
+
+  @override
+  Widget build(BuildContext context) {
+    final padding = responsivePadding(context);
+
+    return SingleChildScrollView(
+      padding: padding,
+      child: ContentConstraint(
+        child: canReview
+            ? _DesktopAdminLayout()
+            : _DesktopEmployeeLayout(),
+      ),
+    );
+  }
+}
+
+// Desktop layout for employees (non-admin).
+class _DesktopEmployeeLayout extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Header row with submit button.
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'My Expenses',
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+            FilledButton.icon(
+              onPressed: () => ExpensesScreen.openSubmitSheet(context),
+              icon: const Icon(Icons.add),
+              label: const Text('Submit claim'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        // My expenses in a fixed-height card.
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: SizedBox(
+            height: 560,
+            child: _MyExpensesBody(),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// Desktop layout for admins: two-column side-by-side view.
+class _DesktopAdminLayout extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Header row with submit button.
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Expenses',
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+            FilledButton.icon(
+              onPressed: () => ExpensesScreen.openSubmitSheet(context),
+              icon: const Icon(Icons.add),
+              label: const Text('Submit claim'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        // Two-column row.
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Left: My Expenses.
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        'My Expenses',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                    Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: SizedBox(
+                        height: 560,
+                        child: _MyExpensesBody(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 16),
+              // Right: Pending Approvals.
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        'Pending Approvals',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                    Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: SizedBox(
+                        height: 560,
+                        child: _PendingApprovalsTab(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -126,7 +281,8 @@ class _MyExpensesBody extends ConsumerWidget {
       data: (list) {
         if (list.isEmpty) {
           return const EmptyStateView(
-            message: 'No expense claims yet. Submit your first one!',
+            title: 'No expense claims yet',
+            subtitle: 'Submit your first one!',
           );
         }
         final total =
@@ -167,7 +323,8 @@ class _PendingApprovalsTab extends ConsumerWidget {
       ),
       data: (list) => list.isEmpty
           ? const EmptyStateView(
-              message: 'No pending claims. All caught up!')
+              title: 'No pending claims',
+              subtitle: 'All caught up!')
           : ListView.builder(
               padding: const EdgeInsets.all(12),
               itemCount: list.length,
@@ -320,7 +477,7 @@ class _TotalBanner extends StatelessWidget {
   }
 }
 
-// ── Submission bottom sheet ───────────────────────────────────────────────────
+// ── Submission sheet (bottom sheet on mobile, dialog on desktop) ──────────────
 
 class _ExpenseSubmitSheet extends ConsumerStatefulWidget {
   const _ExpenseSubmitSheet();

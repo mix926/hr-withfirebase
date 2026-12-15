@@ -6,6 +6,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/loading_shimmer.dart';
+import '../../../shared/widgets/responsive_layout.dart';
 import '../../auth/domain/user_permissions.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../domain/audit_log.dart';
@@ -70,7 +71,7 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
           ),
         ),
 
-        // ── Timeline list ───────────────────────────────────────────
+        // ── Content ─────────────────────────────────────────────────
         Expanded(
           child: logsAsync.when(
             loading: () => const LoadingShimmer(),
@@ -89,6 +90,22 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
                 return const EmptyStateView(title: 'No audit entries found.');
               }
 
+              // Desktop: DataTable inside a card with horizontal scroll
+              if (context.isDesktop) {
+                return SingleChildScrollView(
+                  padding: responsivePadding(context),
+                  child: ContentConstraint(
+                    child: Card(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: _AuditTable(logs: filtered),
+                      ),
+                    ),
+                  ),
+                );
+              }
+
+              // Mobile/tablet: timeline list
               return ListView.builder(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 itemCount: filtered.length,
@@ -99,6 +116,55 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// Desktop DataTable view
+// ────────────────────────────────────────────────────────────────────────────
+
+class _AuditTable extends StatelessWidget {
+  const _AuditTable({required this.logs});
+  final List<AuditLog> logs;
+
+  @override
+  Widget build(BuildContext context) {
+    return DataTable(
+      columns: const [
+        DataColumn(label: Text('ACTION')),
+        DataColumn(label: Text('ACTOR')),
+        DataColumn(label: Text('TARGET')),
+        DataColumn(label: Text('DETAILS')),
+        DataColumn(label: Text('TIMESTAMP')),
+      ],
+      rows: logs.map((log) {
+        final detailsEntry = log.details.entries.isNotEmpty
+            ? log.details.entries.first
+            : null;
+        final color = _actionColor(log.action);
+        return DataRow(cells: [
+          DataCell(
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(_actionIcon(log.action), color: color, size: 16),
+                const SizedBox(width: 6),
+                Text(_actionLabel(log.action)),
+              ],
+            ),
+          ),
+          DataCell(Text(log.actorName)),
+          DataCell(Text(log.targetName)),
+          DataCell(
+            detailsEntry != null
+                ? Text('${detailsEntry.key}: ${detailsEntry.value}',
+                    style: const TextStyle(fontSize: 12))
+                : const Text('—'),
+          ),
+          DataCell(Text(formatDateTime(log.timestamp))),
+        ]);
+      }).toList(),
     );
   }
 }

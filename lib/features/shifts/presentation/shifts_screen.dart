@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/loading_shimmer.dart';
+import '../../../shared/widgets/responsive_layout.dart';
 import '../../auth/domain/user_permissions.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../domain/shift.dart';
@@ -56,12 +57,15 @@ class _EmployeeShiftsView extends ConsumerWidget {
           );
         }
         return ListView.separated(
-          padding: const EdgeInsets.all(16),
+          padding: responsivePadding(context),
           itemCount: assignments.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 8),
+          separatorBuilder: (_, __) => const SizedBox(height: 8),
           itemBuilder: (context, index) {
             final a = assignments[index];
-            return _ShiftAssignmentCard(assignment: a);
+            return ContentConstraint(
+              maxWidth: 720,
+              child: _ShiftAssignmentCard(assignment: a),
+            );
           },
         );
       },

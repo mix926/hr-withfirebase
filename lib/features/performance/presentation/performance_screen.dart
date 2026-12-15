@@ -6,6 +6,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/loading_shimmer.dart';
+import '../../../shared/widgets/responsive_layout.dart';
 import '../../auth/domain/user_permissions.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../domain/performance_review.dart';
@@ -15,11 +16,25 @@ import 'performance_providers.dart';
 ///
 /// Employees see their own reviews.  Managers and HR admins additionally
 /// see a "Team" tab populated by [teamReviewsProvider].
-class PerformanceScreen extends ConsumerWidget {
+///
+/// Layout:
+///  • Mobile / tablet — tabbed layout with floating FAB (unchanged).
+///  • Desktop         — two-column layout: review list on the left,
+///                      form panel on the right (or FAB when not editing).
+class PerformanceScreen extends ConsumerStatefulWidget {
   const PerformanceScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PerformanceScreen> createState() => _PerformanceScreenState();
+}
+
+class _PerformanceScreenState extends ConsumerState<PerformanceScreen> {
+  /// Non-null on desktop when the right-hand panel is showing the form.
+  PerformanceReview? _desktopEditing;
+  bool _desktopFormOpen = false;
+
+  @override
+  Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
     final canManage = user?.canApproveLeave ?? false;
 
@@ -36,10 +51,27 @@ class PerformanceScreen extends ConsumerWidget {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(const SnackBar(content: Text('Review saved.')));
+        // Close desktop panel after a successful save.
+        if (context.isDesktop) {
+          setState(() {
+            _desktopFormOpen = false;
+            _desktopEditing = null;
+          });
+        }
       }
     });
 
     // No inner Scaffold — AppShell already provides one.
+    return ResponsiveLayout(
+      mobile: _buildMobileTablet(context, canManage),
+      tablet: _buildMobileTablet(context, canManage),
+      desktop: _buildDesktop(context, canManage),
+    );
+  }
+
+  // ── Mobile / tablet layout ────────────────────────────────────────────────
+
+  Widget _buildMobileTablet(BuildContext context, bool canManage) {
     if (!canManage) {
       return Consumer(builder: (context, ref, _) {
         return _ReviewList(
@@ -89,7 +121,7 @@ class PerformanceScreen extends ConsumerWidget {
           right: 16,
           child: FloatingActionButton(
             tooltip: 'New review',
-            onPressed: () => _openReviewForm(context, ref, null),
+            onPressed: () => _openMobileSheet(context, null),
             child: const Icon(Icons.add),
           ),
         ),
@@ -97,11 +129,7 @@ class PerformanceScreen extends ConsumerWidget {
     );
   }
 
-  void _openReviewForm(
-    BuildContext context,
-    WidgetRef ref,
-    PerformanceReview? existing,
-  ) {
+  void _openMobileSheet(BuildContext context, PerformanceReview? existing) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -109,9 +137,183 @@ class PerformanceScreen extends ConsumerWidget {
       builder: (_) => PerformanceReviewForm(existing: existing),
     );
   }
+
+  // ── Desktop layout ────────────────────────────────────────────────────────
+
+  Widget _buildDesktop(BuildContext context, bool canManage) {
+    return SingleChildScrollView(
+      child: ContentConstraint(
+        padding: responsivePadding(context),
+        child: canManage
+            ? _buildDesktopWithManage(context)
+            : _buildDesktopNoManage(context),
+      ),
+    );
+  }
+
+  Widget _buildDesktopNoManage(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _desktopPageHeader(context),
+        const SizedBox(height: 24),
+        Consumer(builder: (context, ref, _) {
+          return _ReviewList(
+            reviews: ref.watch(myReviewsProvider),
+            onRetry: () => ref.invalidate(myReviewsProvider),
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _buildDesktopWithManage(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Left column — review list (tabs).
+        Expanded(
+          flex: 3,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _desktopPageHeader(context),
+              const SizedBox(height: 24),
+              DefaultTabController(
+                length: 2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const TabBar(
+                      isScrollable: true,
+                      tabAlignment: TabAlignment.start,
+                      tabs: [
+                        Tab(text: 'My Reviews'),
+                        Tab(text: 'Team'),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    // TabBarView needs a bounded height; use an intrinsic
+                    // approximation via ConstrainedBox so the list can grow.
+                    SizedBox(
+                      height: MediaQuery.sizeOf(context).height - 240,
+                      child: TabBarView(
+                        children: [
+                          Consumer(builder: (context, ref, _) {
+                            return _ReviewList(
+                              reviews: ref.watch(myReviewsProvider),
+                              onRetry: () => ref.invalidate(myReviewsProvider),
+                            );
+                          }),
+                          Consumer(builder: (context, ref, _) {
+                            return _ReviewList(
+                              reviews: ref.watch(teamReviewsProvider),
+                              onRetry: () =>
+                                  ref.invalidate(teamReviewsProvider),
+                            );
+                          }),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(width: 32),
+
+        // Right column — FAB or inline form panel.
+        Expanded(
+          flex: 2,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 64),
+            child: _desktopFormOpen
+                ? _DesktopFormPanel(
+                    existing: _desktopEditing,
+                    onClose: () => setState(() {
+                      _desktopFormOpen = false;
+                      _desktopEditing = null;
+                    }),
+                  )
+                : Align(
+                    alignment: Alignment.topCenter,
+                    child: FloatingActionButton.extended(
+                      tooltip: 'New review',
+                      icon: const Icon(Icons.add),
+                      label: const Text('New Review'),
+                      onPressed: () => setState(() {
+                        _desktopEditing = null;
+                        _desktopFormOpen = true;
+                      }),
+                    ),
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _desktopPageHeader(BuildContext context) {
+    return Text(
+      'Performance Reviews',
+      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+    );
+  }
 }
 
-// ── Review list ─────────────────────────────────────────────────────────────
+// ── Desktop inline form panel ─────────────────────────────────────────────────
+
+class _DesktopFormPanel extends StatelessWidget {
+  const _DesktopFormPanel({
+    required this.onClose,
+    this.existing,
+  });
+
+  final PerformanceReview? existing;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 2,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    existing == null ? 'New Performance Review' : 'Edit Review',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  tooltip: 'Close',
+                  onPressed: onClose,
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          PerformanceReviewForm(existing: existing),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Review list ──────────────────────────────────────────────────────────────
 
 class _ReviewList extends ConsumerWidget {
   const _ReviewList({required this.reviews, required this.onRetry});
@@ -125,28 +327,28 @@ class _ReviewList extends ConsumerWidget {
     return async.when(
       loading: () => const LoadingShimmer(),
       error: (error, _) => ErrorView(
-        message:
-            error is Failure ? error.message : 'Failed to load reviews.',
+        message: error is Failure ? error.message : 'Failed to load reviews.',
         onRetry: onRetry,
       ),
       data: (reviews) {
         if (reviews.isEmpty) {
           return const EmptyStateView(
-            message: 'No performance reviews yet.',
+            title: 'No performance reviews yet.',
           );
         }
-        return ListView.builder(
-          padding: const EdgeInsets.all(12),
-          itemCount: reviews.length,
-          itemBuilder: (context, i) =>
-              _ReviewCard(review: reviews[i]),
+        return AdaptiveGrid(
+          mobileColumns: 1,
+          tabletColumns: 1,
+          desktopColumns: 2,
+          spacing: 12,
+          children: reviews.map((r) => _ReviewCard(review: r)).toList(),
         );
       },
     );
   }
 }
 
-// ── Review card ──────────────────────────────────────────────────────────────
+// ── Review card ───────────────────────────────────────────────────────────────
 
 class _ReviewCard extends StatelessWidget {
   const _ReviewCard({required this.review});
@@ -165,10 +367,12 @@ class _ReviewCard extends StatelessWidget {
     final pct = (score * 100).toStringAsFixed(1);
     return Card(
       child: ListTile(
+        contentPadding: context.isDesktop
+            ? const EdgeInsets.symmetric(horizontal: 20, vertical: 8)
+            : null,
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
-            builder: (_) =>
-                PerformanceReviewDetailScreen(review: review),
+            builder: (_) => PerformanceReviewDetailScreen(review: review),
           ),
         ),
         leading: CircleAvatar(
@@ -204,7 +408,7 @@ class _ReviewCard extends StatelessWidget {
       };
 }
 
-// ── Detail screen ────────────────────────────────────────────────────────────
+// ── Detail screen ─────────────────────────────────────────────────────────────
 
 class PerformanceReviewDetailScreen extends ConsumerWidget {
   const PerformanceReviewDetailScreen({super.key, required this.review});
@@ -405,7 +609,7 @@ class _StarRating extends StatelessWidget {
   }
 }
 
-// ── Review form (bottom sheet) ───────────────────────────────────────────────
+// ── Review form (bottom sheet on mobile, panel on desktop) ────────────────────
 
 class PerformanceReviewForm extends ConsumerStatefulWidget {
   const PerformanceReviewForm({super.key, this.existing});
@@ -417,8 +621,7 @@ class PerformanceReviewForm extends ConsumerStatefulWidget {
       _PerformanceReviewFormState();
 }
 
-class _PerformanceReviewFormState
-    extends ConsumerState<PerformanceReviewForm> {
+class _PerformanceReviewFormState extends ConsumerState<PerformanceReviewForm> {
   final _formKey = GlobalKey<FormState>();
 
   late ReviewPeriod _period;
@@ -516,8 +719,7 @@ class _PerformanceReviewFormState
 
   @override
   Widget build(BuildContext context) {
-    final saving =
-        ref.watch(performanceControllerProvider).isLoading;
+    final saving = ref.watch(performanceControllerProvider).isLoading;
 
     return Padding(
       padding: EdgeInsets.only(
@@ -649,8 +851,7 @@ class _PerformanceReviewFormState
                     ? const SizedBox(
                         height: 20,
                         width: 20,
-                        child:
-                            CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Text('Save review'),
               ),

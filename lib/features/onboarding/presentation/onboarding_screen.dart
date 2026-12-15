@@ -6,6 +6,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/loading_shimmer.dart';
+import '../../../shared/widgets/responsive_layout.dart';
 import '../../auth/domain/user_permissions.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../domain/onboarding_task.dart';
@@ -55,7 +56,7 @@ class OnboardingScreen extends ConsumerWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     const EmptyStateView(
-                      message: 'No onboarding tasks assigned yet.',
+                      title: 'No onboarding tasks assigned yet.',
                     ),
                     if (isHr && user != null)
                       Padding(
@@ -157,48 +158,61 @@ class _ChecklistBody extends StatelessWidget {
       if (inCat.isNotEmpty) grouped[cat] = inCat;
     }
 
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: [
-        // Overall progress
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Overall progress',
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                  Text(
-                    '$completed / $total',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
+    return SingleChildScrollView(
+      padding: responsivePadding(context),
+      child: ContentConstraint(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Overall progress card
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Overall progress',
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                        Text(
+                          '$completed / $total',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    LinearProgressIndicator(
+                      value: total == 0 ? 0 : completed / total,
+                      minHeight: 8,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 6),
-              LinearProgressIndicator(
-                value: total == 0 ? 0 : completed / total,
-                minHeight: 8,
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
+            ),
+            const SizedBox(height: 20),
 
-        // Per-category groups
-        for (final entry in grouped.entries) ...[
-          _CategorySection(
-            category: entry.key,
-            tasks: entry.value,
-          ),
-          const SizedBox(height: 8),
-        ],
-      ],
+            // Per-category groups — grid on desktop, stacked on mobile
+            AdaptiveGrid(
+              mobileColumns:  1,
+              tabletColumns:  2,
+              desktopColumns: 2,
+              spacing:        16,
+              children: [
+                for (final entry in grouped.entries)
+                  _CategorySection(
+                    category: entry.key,
+                    tasks:    entry.value,
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
