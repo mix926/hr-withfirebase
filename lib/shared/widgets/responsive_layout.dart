@@ -21,6 +21,15 @@ extension ScreenSizeX on BuildContext {
   bool get isTablet => screenSize == ScreenSize.tablet;
   bool get isDesktop => screenSize == ScreenSize.desktop;
   bool get isWide => screenWidth >= 720;
+
+  /// Horizontal + vertical padding tuned for tablet viewports.
+  EdgeInsets get tabletPadding => const EdgeInsets.symmetric(
+        horizontal: 24,
+        vertical: 24,
+      );
+
+  /// Compact padding for mobile viewports.
+  EdgeInsets get mobilePadding => const EdgeInsets.all(16);
 }
 
 /// Builds different widgets per breakpoint.
@@ -97,5 +106,64 @@ class ContentConstraint extends StatelessWidget {
             : child,
       ),
     );
+  }
+}
+
+/// A [Wrap]-based grid that changes column count per breakpoint.
+///
+/// ```dart
+/// AdaptiveGrid(
+///   mobileColumns:  1,
+///   tabletColumns:  2,
+///   desktopColumns: 3,
+///   spacing: 16,
+///   children: cards,
+/// )
+/// ```
+///
+/// Each child is wrapped in a [SizedBox] whose width is calculated from the
+/// available [LayoutBuilder] width, the column count, and the [spacing] gap.
+class AdaptiveGrid extends StatelessWidget {
+  const AdaptiveGrid({
+    super.key,
+    required this.children,
+    this.mobileColumns = 1,
+    this.tabletColumns = 2,
+    this.desktopColumns = 3,
+    this.spacing = 16.0,
+  });
+
+  final List<Widget> children;
+  final int mobileColumns;
+  final int tabletColumns;
+  final int desktopColumns;
+
+  /// Gap between tiles, applied both horizontally and vertically.
+  final double spacing;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, constraints) {
+      final w = constraints.maxWidth;
+
+      final columns = w >= 1200
+          ? desktopColumns
+          : w >= 720
+              ? tabletColumns
+              : mobileColumns;
+
+      // Width of a single tile given [columns] and [spacing] gutters.
+      final tileWidth =
+          (w - spacing * (columns - 1)).clamp(0.0, double.infinity) / columns;
+
+      return Wrap(
+        spacing: spacing,
+        runSpacing: spacing,
+        children: [
+          for (final child in children)
+            SizedBox(width: tileWidth, child: child),
+        ],
+      );
+    });
   }
 }

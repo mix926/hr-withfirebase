@@ -41,39 +41,41 @@ class OnboardingScreen extends ConsumerWidget {
     // No inner Scaffold — AppShell already provides one.
     return Stack(
       children: [
-        async.when(
-          loading: () => const LoadingShimmer(),
-          error: (error, _) => ErrorView(
-            message:
-                error is Failure ? error.message : 'Failed to load tasks.',
-            onRetry: () => ref.invalidate(myOnboardingProvider),
-          ),
-          data: (tasks) {
-            if (tasks.isEmpty) {
-              return Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const EmptyStateView(
-                    message: 'No onboarding tasks assigned yet.',
-                  ),
-                  if (isHr && user != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 16),
-                      child: FilledButton.icon(
-                        onPressed: ctrlState.isLoading
-                            ? null
-                            : () => ref
-                                .read(onboardingControllerProvider.notifier)
-                                .createDefaultTasks(user.uid),
-                        icon: const Icon(Icons.playlist_add),
-                        label: const Text('Create default tasks'),
-                      ),
+        Positioned.fill(
+          child: async.when(
+            loading: () => const LoadingShimmer(),
+            error: (error, _) => ErrorView(
+              message:
+                  error is Failure ? error.message : 'Failed to load tasks.',
+              onRetry: () => ref.invalidate(myOnboardingProvider),
+            ),
+            data: (tasks) {
+              if (tasks.isEmpty) {
+                return Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const EmptyStateView(
+                      message: 'No onboarding tasks assigned yet.',
                     ),
-                ],
-              );
-            }
-            return _ChecklistBody(tasks: tasks);
-          },
+                    if (isHr && user != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 16),
+                        child: FilledButton.icon(
+                          onPressed: ctrlState.isLoading
+                              ? null
+                              : () => ref
+                                  .read(onboardingControllerProvider.notifier)
+                                  .createDefaultTasks(user.uid),
+                          icon: const Icon(Icons.playlist_add),
+                          label: const Text('Create default tasks'),
+                        ),
+                      ),
+                  ],
+                );
+              }
+              return _ChecklistBody(tasks: tasks);
+            },
+          ),
         ),
         if (isHr)
           Positioned(

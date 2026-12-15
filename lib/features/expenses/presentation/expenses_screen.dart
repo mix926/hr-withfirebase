@@ -45,7 +45,7 @@ class ExpensesScreen extends ConsumerWidget {
       // No inner Scaffold — just stack the FAB using a Stack/Positioned approach.
       return Stack(
         children: [
-          _MyExpensesBody(),
+          Positioned.fill(child: _MyExpensesBody()),
           Positioned(
             bottom: 16,
             right: 16,
@@ -64,26 +64,28 @@ class ExpensesScreen extends ConsumerWidget {
       length: 2,
       child: Stack(
         children: [
-          Column(
-            children: [
-              Material(
-                color: Theme.of(context).colorScheme.surface,
-                child: const TabBar(
-                  tabs: [
-                    Tab(text: 'My Expenses'),
-                    Tab(text: 'Pending Approvals'),
-                  ],
+          Positioned.fill(
+            child: Column(
+              children: [
+                Material(
+                  color: Theme.of(context).colorScheme.surface,
+                  child: const TabBar(
+                    tabs: [
+                      Tab(text: 'My Expenses'),
+                      Tab(text: 'Pending Approvals'),
+                    ],
+                  ),
                 ),
-              ),
-              Expanded(
-                child: TabBarView(
-                  children: [
-                    _MyExpensesBody(),
-                    _PendingApprovalsTab(),
-                  ],
+                Expanded(
+                  child: TabBarView(
+                    children: [
+                      _MyExpensesBody(),
+                      _PendingApprovalsTab(),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           Positioned(
             bottom: 16,

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/presentation/auth_providers.dart';
+import '../../employees/presentation/employees_providers.dart';
+import '../../profile/presentation/profile_providers.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/firebase_providers.dart';
 import '../data/attendance_repository_impl.dart';
@@ -45,30 +47,44 @@ final myTodayRecordProvider = Provider<AttendanceRecord?>((ref) {
   }
 });
 
-/// Resolves a single employee's displayName from `users/{uid}`.
-/// Falls back to the uid string if the document is missing.
+/// Resolves a single employee's display name for the attendance team log.
+///
+/// Resolution order:
+///   1. `users/{uid}.displayName`  — via [profileRepositoryProvider]
+///   2. `users/{uid}.email`        — fallback if displayName is blank
+///   3. `employees/{uid}` first+last name — via [employeeRepositoryProvider]
+///   4. The raw uid string         — final fallback so the UI always renders
+///
+/// All Firestore reads go through their respective repositories; this
+/// provider contains no inline [FirebaseFirestore] references.
 final employeeDisplayNameProvider =
     FutureProvider.family<String, String>((ref, uid) async {
-  final db = ref.watch(firestoreProvider);
+  // --- 1 & 2: users/{uid} via ProfileRepository ---------------------------
   try {
-    final doc = await db.collection('users').doc(uid).get();
-    if (doc.exists) {
-      final name = doc.data()?['displayName'] as String?;
-      if (name != null && name.isNotEmpty) return name;
-      final email = doc.data()?['email'] as String?;
-      if (email != null && email.isNotEmpty) return email;
+    final profileRepo = ref.read(profileRepositoryProvider);
+    final profile = await profileRepo.watchProfile(uid).first;
+    if (profile != null) {
+      if (profile.displayName.isNotEmpty) return profile.displayName;
+      if (profile.email.isNotEmpty) return profile.email;
     }
-    // Fall back to employees collection displayName fields.
-    final empDoc = await db.collection('employees').doc(uid).get();
-    if (empDoc.exists) {
-      final first = empDoc.data()?['firstName'] as String? ?? '';
-      final last = empDoc.data()?['lastName'] as String? ?? '';
-      final name = '$first $last'.trim();
+  } catch (_) {
+    // Network failure — continue to next fallback.
+  }
+
+  // --- 3: employees/{uid} via EmployeeRepository --------------------------
+  try {
+    final employeeRepo = ref.read(employeeRepositoryProvider);
+    final employee = await employeeRepo.findById(uid);
+    if (employee != null) {
+      final name =
+          '${employee.firstName} ${employee.lastName}'.trim();
       if (name.isNotEmpty) return name;
     }
   } catch (_) {
-    // Network failure — return uid so the UI still renders.
+    // Network failure — fall through to uid.
   }
+
+  // --- 4: uid as last resort ----------------------------------------------
   return uid;
 });
 

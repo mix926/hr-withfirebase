@@ -66,7 +66,7 @@ class DepartmentsScreen extends ConsumerWidget {
           data: (list) {
             if (list.isEmpty) {
               return EmptyStateView(
-                message: 'No departments yet.',
+                title: 'No departments yet.',
                 onReset: canEdit
                     ? () => _showUpsertDialog(context, ref)
                     : null,

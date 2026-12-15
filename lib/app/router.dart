@@ -37,8 +37,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       final location = state.matchedLocation;
       final isOnLogin = location == '/login';
 
-      // Still loading — let it settle.
-      if (session.isLoading) return null;
+      // Still loading or in an error state (e.g. Firestore transient failure
+      // during bootstrap) — do not redirect; let the in-flight async settle.
+      if (session.isLoading || session.hasError) return null;
 
       final user = session.value;
 

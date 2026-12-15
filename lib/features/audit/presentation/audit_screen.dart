@@ -32,7 +32,7 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
 
     if (user == null || !user.canViewAuditLogs) {
       return const EmptyStateView(
-        message: 'You do not have permission to view audit logs.',
+        title: 'You do not have permission to view audit logs.',
       );
     }
 
@@ -86,7 +86,7 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
                   : logs.where((l) => l.action == _filter).toList();
 
               if (filtered.isEmpty) {
-                return const EmptyStateView(message: 'No audit entries found.');
+                return const EmptyStateView(title: 'No audit entries found.');
               }
 
               return ListView.builder(

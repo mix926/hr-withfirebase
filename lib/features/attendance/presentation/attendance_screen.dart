@@ -242,7 +242,7 @@ class _HistoryCard extends ConsumerWidget {
               data: (records) {
                 if (records.isEmpty) {
                   return const EmptyStateView(
-                      message: 'No attendance records yet.');
+                      title: 'No attendance records yet.');
                 }
                 return isDesktop
                     ? _HistoryTable(records: records)
@@ -382,7 +382,7 @@ class _TeamCard extends ConsumerWidget {
               data: (records) {
                 if (records.isEmpty) {
                   return const EmptyStateView(
-                      message: 'Nobody has clocked in yet today.');
+                      title: 'Nobody has clocked in yet today.');
                 }
                 return isDesktop
                     ? _TeamGrid(records: records)

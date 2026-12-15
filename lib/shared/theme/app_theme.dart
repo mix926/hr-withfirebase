@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Centralized Material 3 theme for the HR web app.
+/// Centralized Material 3 theme for the HR web+mobile app.
 ///
 /// Both light and dark variants are derived from the same seed so the
 /// palette stays coherent.  Import this file in [app.dart] and assign
@@ -69,16 +69,11 @@ abstract final class AppTheme {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(
-            color: colorScheme.outlineVariant,
-          ),
+          borderSide: BorderSide(color: colorScheme.outlineVariant),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(
-            color: colorScheme.primary,
-            width: 2,
-          ),
+          borderSide: BorderSide(color: colorScheme.primary, width: 2),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -124,7 +119,8 @@ abstract final class AppTheme {
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: colorScheme.surfaceContainerLow,
         indicatorColor: colorScheme.primaryContainer,
-        selectedIconTheme: IconThemeData(color: colorScheme.onPrimaryContainer),
+        selectedIconTheme:
+            IconThemeData(color: colorScheme.onPrimaryContainer),
         unselectedIconTheme:
             IconThemeData(color: colorScheme.onSurfaceVariant),
         selectedLabelTextStyle: TextStyle(
@@ -201,6 +197,87 @@ abstract final class AppTheme {
         columnSpacing: 24,
         horizontalMargin: 20,
         dividerThickness: 1,
+      ),
+
+      // ── Dialogs ──────────────────────────────────────────────────────
+      // Rounded corners look better on web; shape overrides M3 default.
+      dialogTheme: DialogThemeData(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+        elevation: 3,
+        backgroundColor: colorScheme.surface,
+        surfaceTintColor: colorScheme.surfaceTint,
+        titleTextStyle: TextStyle(
+          fontSize: 20,
+          fontWeight: FontWeight.w600,
+          color: colorScheme.onSurface,
+        ),
+      ),
+
+      // ── Tooltips ─────────────────────────────────────────────────────
+      tooltipTheme: TooltipThemeData(
+        decoration: BoxDecoration(
+          color: colorScheme.inverseSurface,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        textStyle: TextStyle(
+          color: colorScheme.onInverseSurface,
+          fontSize: 12,
+        ),
+        waitDuration: const Duration(milliseconds: 400),
+        showDuration: const Duration(seconds: 2),
+      ),
+
+      // ── Scrollbar ────────────────────────────────────────────────────
+      // Thin, unobtrusive scrollbar for web; always-visible rail gives a
+      // clear affordance without taking up space.
+      scrollbarTheme: ScrollbarThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.dragged) ||
+              states.contains(WidgetState.hovered)) {
+            return colorScheme.onSurfaceVariant.withValues(alpha: 0.5);
+          }
+          return colorScheme.onSurfaceVariant.withValues(alpha: 0.25);
+        }),
+        trackColor: WidgetStateProperty.all(Colors.transparent),
+        thickness: WidgetStateProperty.resolveWith((states) =>
+            states.contains(WidgetState.hovered) ? 8 : 4),
+        radius: const Radius.circular(8),
+        interactive: true,
+      ),
+
+      // ── PopupMenu ────────────────────────────────────────────────────
+      popupMenuTheme: PopupMenuThemeData(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: colorScheme.outlineVariant),
+        ),
+        elevation: 2,
+        color: colorScheme.surfaceContainerLow,
+        textStyle: TextStyle(
+          color: colorScheme.onSurface,
+          fontSize: 14,
+        ),
+      ),
+
+      // ── Bottom sheet ─────────────────────────────────────────────────
+      bottomSheetTheme: BottomSheetThemeData(
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        backgroundColor: colorScheme.surface,
+        surfaceTintColor: colorScheme.surfaceTint,
+        elevation: 2,
+        modalElevation: 4,
+      ),
+
+      // ── List tile ────────────────────────────────────────────────────
+      listTileTheme: ListTileThemeData(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
       ),
     );
   }

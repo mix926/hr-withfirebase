@@ -20,7 +20,7 @@ class DashboardScreen extends ConsumerWidget {
     final user = ref.watch(currentUserProvider);
     if (user == null || !user.canViewFullDirectory) {
       return const EmptyStateView(
-        message: 'You do not have permission to view the dashboard.',
+        title: 'You do not have permission to view the dashboard.',
       );
     }
     return const _DashboardBody();
@@ -471,7 +471,7 @@ class _PieCard extends ConsumerWidget {
               data: (data) {
                 final total = data.values.fold(0, (s, v) => s + v);
                 if (total == 0) {
-                  return const EmptyStateView(message: 'No employee data yet.');
+                  return const EmptyStateView(title: 'No employee data yet.');
                 }
                 final keys = data.keys.toList();
                 final sections = [
@@ -582,7 +582,7 @@ class _RecentLeaveTable extends ConsumerWidget {
       ),
       data: (requests) {
         if (requests.isEmpty) {
-          return const EmptyStateView(message: 'No leave requests yet.');
+          return const EmptyStateView(title: 'No leave requests yet.');
         }
 
         if (isDesktop) {

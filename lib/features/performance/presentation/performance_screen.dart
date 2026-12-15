@@ -51,35 +51,37 @@ class PerformanceScreen extends ConsumerWidget {
 
     return Stack(
       children: [
-        DefaultTabController(
-          length: 2,
-          child: Column(
-            children: [
-              const TabBar(
-                tabs: [
-                  Tab(text: 'My Reviews'),
-                  Tab(text: 'Team'),
-                ],
-              ),
-              Expanded(
-                child: TabBarView(
-                  children: [
-                    Consumer(builder: (context, ref, _) {
-                      return _ReviewList(
-                        reviews: ref.watch(myReviewsProvider),
-                        onRetry: () => ref.invalidate(myReviewsProvider),
-                      );
-                    }),
-                    Consumer(builder: (context, ref, _) {
-                      return _ReviewList(
-                        reviews: ref.watch(teamReviewsProvider),
-                        onRetry: () => ref.invalidate(teamReviewsProvider),
-                      );
-                    }),
+        Positioned.fill(
+          child: DefaultTabController(
+            length: 2,
+            child: Column(
+              children: [
+                const TabBar(
+                  tabs: [
+                    Tab(text: 'My Reviews'),
+                    Tab(text: 'Team'),
                   ],
                 ),
-              ),
-            ],
+                Expanded(
+                  child: TabBarView(
+                    children: [
+                      Consumer(builder: (context, ref, _) {
+                        return _ReviewList(
+                          reviews: ref.watch(myReviewsProvider),
+                          onRetry: () => ref.invalidate(myReviewsProvider),
+                        );
+                      }),
+                      Consumer(builder: (context, ref, _) {
+                        return _ReviewList(
+                          reviews: ref.watch(teamReviewsProvider),
+                          onRetry: () => ref.invalidate(teamReviewsProvider),
+                        );
+                      }),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         Positioned(

@@ -117,11 +117,14 @@ class _BrandPanel extends StatelessWidget {
           ],
         ),
       ),
-      child: Padding(
+      // SingleChildScrollView prevents the 'RenderFlex overflowed' assertion
+      // that fires on short browser viewports (the 51-pixel overflow in the
+      // web debug console).
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(48),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
             // Logo mark
             Container(
