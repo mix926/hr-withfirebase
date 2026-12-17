@@ -49,6 +49,7 @@ dependencies:
   path_provider: ^2.1.6
   share_plus: ^10.1.4
   uuid: ^4.6.0
+  google_fonts: ^6.2.1
   firebase_messaging: ^17.1.0
   firebase_crashlytics: ^6.1.0
 

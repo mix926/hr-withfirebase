@@ -163,6 +163,10 @@ final employeeDetailProvider =
 
 /// Handles photo upload to Firebase Storage and the follow-up Firestore
 /// update. Parameterised by the employee's document ID.
+///
+/// Riverpod 3 family notifiers: the factory function receives the arg and
+/// passes it to the constructor; the notifier itself extends [AsyncNotifier]
+/// with a no-arg [build].
 class PhotoUploadController extends AsyncNotifier<void> {
   PhotoUploadController(this._employeeId);
 

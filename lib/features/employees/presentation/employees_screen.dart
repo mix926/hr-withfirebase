@@ -47,7 +47,8 @@ class _EmployeesScreenState extends ConsumerState<EmployeesScreen> {
     final user = ref.watch(currentUserProvider);
     if (user != null && !user.canViewFullDirectory) {
       return const EmptyStateView(
-        message: 'The employee directory is restricted to HR and managers.',
+        title: 'Access restricted',
+        subtitle: 'The employee directory is restricted to HR and managers.',
       );
     }
 
@@ -272,10 +273,11 @@ class _DirectoryBody extends ConsumerWidget {
       data: (state) {
         if (state.employees.isEmpty) {
           return EmptyStateView(
-            message: filter.isDefault
-                ? 'No employees found.'
-                : 'No employees match the current filters.',
-            onReset: filter.isDefault ? null : onReset,
+            title: filter.isDefault
+                ? 'No employees found'
+                : 'No employees match the current filters',
+            actionLabel: filter.isDefault ? null : 'Clear filters',
+            onAction: filter.isDefault ? null : onReset,
           );
         }
 

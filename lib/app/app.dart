@@ -24,9 +24,15 @@ class _WebScrollBehavior extends MaterialScrollBehavior {
 }
 
 // ── Theme mode provider ───────────────────────────────────────────────────────
-final themeModeProvider = StateProvider<ThemeMode>(
-  (_) => ThemeMode.system,
-);
+class ThemeModeNotifier extends Notifier<ThemeMode> {
+  @override
+  ThemeMode build() => ThemeMode.system;
+
+  void set(ThemeMode mode) => state = mode;
+}
+
+final themeModeProvider =
+    NotifierProvider<ThemeModeNotifier, ThemeMode>(ThemeModeNotifier.new);
 
 /// Root application widget.
 class HRApp extends ConsumerWidget {

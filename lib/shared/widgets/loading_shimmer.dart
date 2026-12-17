@@ -20,6 +20,11 @@ enum ShimmerType {
 /// LoadingShimmer(itemCount: 6, type: ShimmerType.grid,  itemHeight: 160)
 /// LoadingShimmer(itemCount: 1, type: ShimmerType.card,  itemHeight: 240)
 /// ```
+///
+/// **Constraint-safe**: internally uses [Column] / [Wrap], never [ListView],
+/// so it can be placed inside a [Column], [SingleChildScrollView] child, or
+/// any other widget that provides unbounded height.  Wrap in a [SizedBox] or
+/// [Expanded] only if you want to cap its height.
 class LoadingShimmer extends StatefulWidget {
   const LoadingShimmer({
     super.key,
@@ -134,6 +139,9 @@ class _ShimmerBox extends StatelessWidget {
 }
 
 // ── List shimmer ──────────────────────────────────────────────────────────
+//
+// Uses Column instead of ListView so it works in an unconstrained height
+// context (inside Column, SingleChildScrollView, GridView cell, etc.).
 
 class _ListShimmer extends StatelessWidget {
   const _ListShimmer({
@@ -148,66 +156,74 @@ class _ListShimmer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView.builder(
+    return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      itemCount: itemCount,
-      itemBuilder: (context, index) => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: Container(
-          height: itemHeight,
-          decoration: BoxDecoration(
-            gradient: _shimmerGradient(context, progress),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: Theme.of(context).colorScheme.outlineVariant,
-            ),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Row(
-            children: [
-              // Avatar placeholder
-              _ShimmerBox(
-                progress: progress,
-                width: itemHeight - 28,
-                height: itemHeight - 28,
-                borderRadius: (itemHeight - 28) / 2,
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (int index = 0; index < itemCount; index++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Container(
+                height: itemHeight,
+                decoration: BoxDecoration(
+                  gradient: _shimmerGradient(context, progress),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                ),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                child: Row(
                   children: [
+                    // Avatar placeholder
                     _ShimmerBox(
                       progress: progress,
-                      width: double.infinity,
-                      height: 13,
+                      width: itemHeight - 28,
+                      height: itemHeight - 28,
+                      borderRadius: (itemHeight - 28) / 2,
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          _ShimmerBox(
+                            progress: progress,
+                            width: double.infinity,
+                            height: 13,
+                          ),
+                          const SizedBox(height: 8),
+                          _ShimmerBox(
+                            progress: progress,
+                            width: 140,
+                            height: 11,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
                     _ShimmerBox(
                       progress: progress,
-                      width: 140,
-                      height: 11,
+                      width: 48,
+                      height: 24,
+                      borderRadius: 8,
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
-              _ShimmerBox(
-                progress: progress,
-                width: 48,
-                height: 24,
-                borderRadius: 8,
-              ),
-            ],
-          ),
-        ),
+            ),
+        ],
       ),
     );
   }
 }
 
 // ── Card shimmer ──────────────────────────────────────────────────────────
+//
+// Uses Column instead of ListView for the same reason as _ListShimmer.
 
 class _CardShimmer extends StatelessWidget {
   const _CardShimmer({
@@ -222,63 +238,97 @@ class _CardShimmer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView.builder(
+    return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      itemCount: itemCount,
-      itemBuilder: (context, _) => Padding(
-        padding: const EdgeInsets.only(bottom: 16),
-        child: Container(
-          height: itemHeight,
-          decoration: BoxDecoration(
-            gradient: _shimmerGradient(context, progress),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: Theme.of(context).colorScheme.outlineVariant,
-            ),
-          ),
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  _ShimmerBox(progress: progress, width: 56, height: 56, borderRadius: 28),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (int i = 0; i < itemCount; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Container(
+                height: itemHeight,
+                decoration: BoxDecoration(
+                  gradient: _shimmerGradient(context, progress),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                ),
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        _ShimmerBox(progress: progress, width: double.infinity, height: 15),
-                        const SizedBox(height: 8),
-                        _ShimmerBox(progress: progress, width: 180, height: 12),
+                        _ShimmerBox(
+                            progress: progress,
+                            width: 56,
+                            height: 56,
+                            borderRadius: 28),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _ShimmerBox(
+                                  progress: progress,
+                                  width: double.infinity,
+                                  height: 15),
+                              const SizedBox(height: 8),
+                              _ShimmerBox(
+                                  progress: progress,
+                                  width: 180,
+                                  height: 12),
+                            ],
+                          ),
+                        ),
                       ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 20),
+                    _ShimmerBox(
+                        progress: progress,
+                        width: double.infinity,
+                        height: 11),
+                    const SizedBox(height: 8),
+                    _ShimmerBox(
+                        progress: progress,
+                        width: double.infinity,
+                        height: 11),
+                    const SizedBox(height: 8),
+                    _ShimmerBox(
+                        progress: progress, width: 220, height: 11),
+                    const Spacer(),
+                    Row(
+                      children: [
+                        _ShimmerBox(
+                            progress: progress,
+                            width: 80,
+                            height: 32,
+                            borderRadius: 8),
+                        const SizedBox(width: 10),
+                        _ShimmerBox(
+                            progress: progress,
+                            width: 80,
+                            height: 32,
+                            borderRadius: 8),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 20),
-              _ShimmerBox(progress: progress, width: double.infinity, height: 11),
-              const SizedBox(height: 8),
-              _ShimmerBox(progress: progress, width: double.infinity, height: 11),
-              const SizedBox(height: 8),
-              _ShimmerBox(progress: progress, width: 220, height: 11),
-              const Spacer(),
-              Row(
-                children: [
-                  _ShimmerBox(progress: progress, width: 80, height: 32, borderRadius: 8),
-                  const SizedBox(width: 10),
-                  _ShimmerBox(progress: progress, width: 80, height: 32, borderRadius: 8),
-                ],
-              ),
-            ],
-          ),
-        ),
+            ),
+        ],
       ),
     );
   }
 }
 
 // ── Grid shimmer ──────────────────────────────────────────────────────────
+//
+// Uses Wrap (no LayoutBuilder) so it works without a bounded constraint.
+// Tile width is derived from MediaQuery rather than LayoutBuilder to avoid
+// the LayoutBuilder-inside-Wrap unbounded-width assertion.
 
 class _GridShimmer extends StatelessWidget {
   const _GridShimmer({
@@ -296,44 +346,46 @@ class _GridShimmer extends StatelessWidget {
     final w = MediaQuery.sizeOf(context).width;
     final columns = w >= 1200 ? 4 : w >= 720 ? 3 : 2;
     const spacing = 12.0;
+    const hPadding = 16.0;
+
+    final parentWidth = w - hPadding * 2;
+    final tileWidth =
+        (parentWidth - spacing * (columns - 1)) / columns;
 
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(hPadding),
       child: Wrap(
         spacing: spacing,
         runSpacing: spacing,
         children: List.generate(itemCount, (index) {
-          return LayoutBuilder(
-            builder: (context, constraints) {
-              // Approximate tile width from parent; fall back to fraction.
-              final parentWidth = w - 32; // subtract horizontal padding
-              final tileWidth =
-                  (parentWidth - spacing * (columns - 1)) / columns;
-              return Container(
-                width: tileWidth,
-                height: itemHeight,
-                decoration: BoxDecoration(
-                  gradient: _shimmerGradient(context, progress),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: Theme.of(context).colorScheme.outlineVariant,
-                  ),
-                ),
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _ShimmerBox(
-                        progress: progress, width: 48, height: 48, borderRadius: 12),
-                    const SizedBox(height: 14),
-                    _ShimmerBox(
-                        progress: progress, width: double.infinity, height: 13),
-                    const SizedBox(height: 8),
-                    _ShimmerBox(progress: progress, width: 80, height: 11),
-                  ],
-                ),
-              );
-            },
+          return Container(
+            width: tileWidth,
+            height: itemHeight,
+            decoration: BoxDecoration(
+              gradient: _shimmerGradient(context, progress),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
+            ),
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _ShimmerBox(
+                    progress: progress,
+                    width: 48,
+                    height: 48,
+                    borderRadius: 12),
+                const SizedBox(height: 14),
+                _ShimmerBox(
+                    progress: progress,
+                    width: double.infinity,
+                    height: 13),
+                const SizedBox(height: 8),
+                _ShimmerBox(progress: progress, width: 80, height: 11),
+              ],
+            ),
           );
         }),
       ),

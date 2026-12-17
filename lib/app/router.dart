@@ -25,48 +25,74 @@ import '../../features/shifts/presentation/shifts_screen.dart';
 import '../../shared/widgets/app_shell.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
+  // ValueNotifier<int> doubles as a ChangeNotifier that GoRouter subscribes
+  // to.  Incrementing it triggers a re-evaluation of the redirect guard.
   final refresh = ValueNotifier<int>(0);
-  ref.listen(sessionProvider, (_, _) => refresh.value++);
-  ref.onDispose(refresh.dispose);
+
+  // Track disposal so the listener never increments a disposed notifier.
+  var disposed = false;
+
+  ref.listen<AsyncValue<dynamic>>(sessionProvider, (_, next) {
+    if (!disposed) refresh.value++;
+  });
+
+  ref.onDispose(() {
+    disposed = true;
+    refresh.dispose();
+  });
 
   return GoRouter(
     initialLocation: '/attendance',
     refreshListenable: refresh,
+
+    // ── Global redirect guard ─────────────────────────────────────────────
     redirect: (context, state) {
-      final session = ref.read(sessionProvider);
-      final location = state.matchedLocation;
-      final isOnLogin = location == '/login';
+      // Wrap the entire body so a thrown exception (stale ref, concurrent
+      // dispose) never propagates into GoRouter and freezes the navigator.
+      try {
+        final session  = ref.read(sessionProvider);
+        final location = state.matchedLocation;
+        final isLogin  = location == '/login';
 
-      // Still loading or in an error state (e.g. Firestore transient failure
-      // during bootstrap) — do not redirect; let the in-flight async settle.
-      if (session.isLoading || session.hasError) return null;
+        // Still loading — do nothing; the refresh listener fires again when
+        // the session resolves.
+        if (session.isLoading) return null;
 
-      final user = session.value;
+        // Session error — send to /login for a clean retry.  The stream will
+        // emit a new value the next time Firebase Auth state changes.
+        if (session.hasError) return isLogin ? null : '/login';
 
-      // Not signed in: redirect everything except /login to /login.
-      if (user == null) return isOnLogin ? null : '/login';
+        final user = session.value;
 
-      // Signed in on /login: go to the default landing.
-      if (isOnLogin) return '/attendance';
+        // Not authenticated.
+        if (user == null) return isLogin ? null : '/login';
 
-      // ── Role-based guards ──────────────────────────────────────────
-      // hr_admin only: /dashboard, /audit
-      if ((location.startsWith('/dashboard') ||
-              location.startsWith('/audit')) &&
-          !user.canViewDashboard) {
-        return '/attendance';
+        // Already authenticated but on /login.
+        if (isLogin) return '/attendance';
+
+        // HR-admin only: /dashboard, /audit.
+        if ((location.startsWith('/dashboard') ||
+                location.startsWith('/audit')) &&
+            !user.canViewDashboard) {
+          return '/attendance';
+        }
+
+        // HR-admin + manager only: /employees, /departments, /shifts.
+        if ((location.startsWith('/employees') ||
+                location.startsWith('/departments') ||
+                location.startsWith('/shifts')) &&
+            !user.canViewFullDirectory) {
+          return '/attendance';
+        }
+
+        return null;
+      } catch (_) {
+        // Redirect threw unexpectedly — stay put rather than crashing.
+        return null;
       }
-
-      // hr_admin + manager only: /employees, /departments, /shifts
-      if ((location.startsWith('/employees') ||
-              location.startsWith('/departments') ||
-              location.startsWith('/shifts')) &&
-          !user.canViewFullDirectory) {
-        return '/attendance';
-      }
-
-      return null;
     },
+
+    // ── Route table ───────────────────────────────────────────────────────
     routes: [
       GoRoute(
         path: '/login',
@@ -88,7 +114,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/audit',         builder: (context, state) => const AuditScreen()),
           GoRoute(path: '/notifications', builder: (context, state) => const NotificationsScreen()),
           GoRoute(path: '/profile',       builder: (context, state) => const ProfileScreen()),
-          GoRoute(path: '/profile/change-password', builder: (context, state) => const ChangePasswordScreen()),
+          GoRoute(
+            path: '/profile/change-password',
+            builder: (context, state) => const ChangePasswordScreen(),
+          ),
           GoRoute(
             path: '/employees/:id',
             builder: (context, state) =>
@@ -106,5 +135,24 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
     ],
+
+    // ── Error page ────────────────────────────────────────────────────────
+    errorBuilder: (context, state) => Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.link_off_rounded, size: 48, color: Colors.grey),
+            const SizedBox(height: 16),
+            Text('Page not found: ${state.matchedLocation}'),
+            const SizedBox(height: 16),
+            TextButton(
+              onPressed: () => context.go('/attendance'),
+              child: const Text('Go home'),
+            ),
+          ],
+        ),
+      ),
+    ),
   );
 });

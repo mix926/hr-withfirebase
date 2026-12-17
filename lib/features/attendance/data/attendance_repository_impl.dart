@@ -41,8 +41,12 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
   Stream<List<AttendanceRecord>> watchToday() {
     final startOfDay =
         Timestamp.fromDate(_localDay(DateTime.now()));
+    // Firestore rule: when using an inequality filter on a field, the first
+    // orderBy must be on that same field.  Order by 'date' first, then
+    // 'clockIn' for deterministic tie-breaking within the same day.
     return _logs
         .where('date', isGreaterThanOrEqualTo: startOfDay)
+        .orderBy('date', descending: false)
         .orderBy('clockIn', descending: true)
         .snapshots()
         .map((snap) => snap.docs.map(_fromDoc).toList());

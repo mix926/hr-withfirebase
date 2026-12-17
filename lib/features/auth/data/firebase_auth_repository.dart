@@ -17,36 +17,57 @@ class FirebaseAuthRepository implements AuthRepository {
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
 
+  // ── watchSession ──────────────────────────────────────────────────────────
+  // FIX: asyncMap used to re-throw inside the stream, which permanently puts
+  // the StreamProvider into an error state and breaks the router redirect
+  // guard forever (the stream never emits a new value after an error).
+  //
+  // The fix: catch ALL exceptions inside asyncMap and emit null (signed-out
+  // equivalent) so the router can send the user to /login for a clean retry.
+  // A separate log entry records the failure for diagnostics.
   @override
   Stream<AuthenticatedUser?> watchSession() {
     return _auth.authStateChanges().asyncMap((user) async {
       if (user == null) return null;
       try {
         return await _resolveProfile(user);
-      } catch (error, stackTrace) {
-        log('session bootstrap failed',
-            level: LogLevel.error, context: {'uid': user.uid});
-        // Surface the mapped failure downstream while keeping the user
-        // technically signed in for retry logic.
-        throw mapFirebaseError(error, stackTrace: stackTrace);
+      } catch (error) {
+        log(
+          'session bootstrap failed — emitting null so router can recover',
+          level: LogLevel.error,
+          context: {
+            'uid': user.uid,
+            'error': error.toString(),
+          },
+        );
+        return null;
       }
     });
   }
 
+  // ── signIn ────────────────────────────────────────────────────────────────
+  // FIX: the original code wrapped an async call in a synchronous try/catch,
+  // meaning the catch block ran synchronously before the Future resolved and
+  // therefore never caught async Firebase errors.
+  //
+  // Fix: make the method fully async so await + try/catch work correctly.
   @override
   Future<AuthenticatedUser> signIn({
     required String email,
     required String password,
-  }) {
+  }) async {
     try {
-      return _auth
-          .signInWithEmailAndPassword(email: email, password: password)
-          .then((cred) => _resolveProfile(cred.user!));
+      final cred = await _auth.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+      return await _resolveProfile(cred.user!);
     } catch (error, stackTrace) {
       throw mapFirebaseError(error, stackTrace: stackTrace);
     }
   }
 
+  // ── signOut ───────────────────────────────────────────────────────────────
   @override
   Future<void> signOut() async {
     try {
@@ -56,54 +77,38 @@ class FirebaseAuthRepository implements AuthRepository {
     }
   }
 
+  // ── _resolveProfile ───────────────────────────────────────────────────────
   /// Resolves the active profile: role from custom claims, falling back
   /// to the `users/{uid}` document.
   ///
-  /// **Bootstrap write**: if no document exists yet (the Cloud Function
-  /// `onUserCreated` may not have run, or was skipped in development),
-  /// this method creates a minimal `users/{uid}` stub with
-  /// `SetOptions(merge: true)` so the rest of the app always has a
-  /// readable document.  Fields written:
-  ///   • `email`        — from FirebaseAuth
-  ///   • `displayName`  — from FirebaseAuth display name, falls back to
-  ///                      the local part of the email address
-  ///   • `role`         — resolved role (claim > doc > 'employee')
-  ///   • `createdAt`    — `FieldValue.serverTimestamp()` (skipped if
-  ///                      already set, thanks to merge)
-  ///
-  /// The write is intentionally idempotent: re-signing-in never
-  /// overwrites a document that the Cloud Function already populated.
+  /// **Bootstrap write**: if no document exists yet, creates a minimal stub
+  /// with `SetOptions(merge: true)` so the rest of the app always has a
+  /// readable document.
   Future<AuthenticatedUser> _resolveProfile(User user) async {
     String? departmentId;
     String? displayName = user.displayName;
 
-    // --- 1. Try to get a role from Firebase Custom Claims -------------------
-    final idToken = await user.getIdTokenResult();
-    final claimRole = idToken.claims?['role'];
+    // 1. Try custom claims first.
+    final idToken    = await user.getIdTokenResult();
+    final claimRole  = idToken.claims?['role'];
     final claimResolved = claimRole is String && claimRole.isNotEmpty
         ? UserRole.fromClaim(claimRole)
-        : null; // null means "no claim — check Firestore next"
+        : null;
 
     UserRole role;
 
     try {
       final docRef = _firestore.collection('users').doc(user.uid);
-      final doc = await docRef.get();
+      final doc    = await docRef.get();
 
       if (doc.exists) {
-        // --- 2a. Document exists: read role + profile fields ---------------
+        // 2a. Document exists: read role + profile fields.
         final data = doc.data()!;
-        // Custom claims win; the users document is the fallback source.
-        role = claimResolved ??
-            UserRole.fromClaim(data['role'] as String?);
+        role         = claimResolved ?? UserRole.fromClaim(data['role'] as String?);
         departmentId = data['departmentId'] as String?;
-        displayName = (data['displayName'] as String?) ?? displayName;
+        displayName  = (data['displayName'] as String?) ?? displayName;
       } else {
-        // --- 2b. No document: bootstrap write ------------------------------
-        // No document exists (Cloud Function skipped or new dev account).
-        // Derive a readable display name: Auth profile first, then the
-        // local part of the email address (e.g. "john.doe" from
-        // "john.doe@example.com").
+        // 2b. No document: bootstrap write.
         role = claimResolved ?? UserRole.employee;
         final resolvedName =
             (displayName != null && displayName.isNotEmpty)
@@ -113,14 +118,11 @@ class FirebaseAuthRepository implements AuthRepository {
 
         await docRef.set(
           <String, dynamic>{
-            'email': user.email ?? '',
+            'email':       user.email ?? '',
             'displayName': resolvedName,
-            'role': role.claimName,
-            // departmentId intentionally omitted — HR assigns it later.
-            'createdAt': FieldValue.serverTimestamp(),
+            'role':        role.claimName,
+            'createdAt':   FieldValue.serverTimestamp(),
           },
-          // merge: true makes this safe to call repeatedly; it never
-          // clobbers a document written by the Cloud Function.
           SetOptions(merge: true),
         );
 
@@ -131,16 +133,29 @@ class FirebaseAuthRepository implements AuthRepository {
         );
       }
     } catch (error, stackTrace) {
-      log('users doc read/write failed during bootstrap',
-          level: LogLevel.warning);
-      throw mapFirebaseError(error, stackTrace: stackTrace);
+      // FIX: previously this re-threw a mapped failure which propagated up
+      // through asyncMap and poisoned the stream permanently.
+      // Now we log the error and fall back to the minimum viable profile so
+      // the user is not locked out due to a transient Firestore glitch.
+      log(
+        'users doc read/write failed during bootstrap — using fallback profile',
+        level: LogLevel.warning,
+        context: {
+          'uid':   user.uid,
+          'error': error.toString(),
+          'stack': stackTrace.toString(),
+        },
+      );
+      // Keep whatever role we resolved from claims; default to employee.
+      role        = claimResolved ?? UserRole.employee;
+      displayName = displayName ?? (user.email ?? '').split('@').first;
     }
 
     return AuthenticatedUser(
-      uid: user.uid,
-      email: user.email ?? '',
-      displayName: displayName,
-      role: role,
+      uid:          user.uid,
+      email:        user.email ?? '',
+      displayName:  displayName,
+      role:         role,
       departmentId: departmentId,
     );
   }

@@ -272,8 +272,7 @@ class _MobileLayout extends ConsumerWidget {
                         ),
                         data: (r) => r.isEmpty
                             ? const EmptyStateView(
-                                message:
-                                    'You have no leave requests yet.',
+                                title: 'No leave requests yet',
                               )
                             : _RequestListBody(requests: r),
                       ),
