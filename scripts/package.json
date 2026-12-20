@@ -1,0 +1,12 @@
+{
+  "name": "hr-seed",
+  "version": "1.0.0",
+  "description": "Firestore seed script for HR system",
+  "main": "seed.js",
+  "scripts": {
+    "seed": "node seed.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.0.0"
+  }
+}
